@@ -159,6 +159,15 @@ assert_contains "$OUT" "2 removed"
 it "every action is counted as ok"
 assert_contains "$OUT" "4 action(s) ok"
 
+# Current Homebrew reports the batch after it, in the past tense, followed by a
+# table of what changed.
+setup
+export FAKE_UPGRADE_OUT='==> Upgraded 5 outdated packages
+gh       2.106.1   -> 2.107.0'
+bm_run
+it "the count is also read from the newer \"Upgraded N\" summary line"
+assert_contains "$OUT" "5 upgraded"
+
 # ── The stamp: the only record of when maintenance ran ──────────────────────
 it "a real run writes the stamp"
 assert_file "$BREW_MAINTENANCE_STAMP"

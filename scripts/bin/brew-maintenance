@@ -200,7 +200,9 @@ do_actions() {
   run "$out" "$BREW" upgrade; rc=$?
   # Homebrew announces the batch size once. Reading that beats counting the
   # per-package headers, which also appear for dependencies pulled in along.
-  n=$(sed -nE 's/^==> Upgrading ([0-9]+) outdated package.*/\1/p' "$out" | tail -1)
+  # Older brews said "Upgrading N" before the batch, current ones say "Upgraded N"
+  # after it, and missing the new wording read a run of 5 upgrades as 0.
+  n=$(sed -nE 's/^==> Upgrad(ing|ed) ([0-9]+) outdated package.*/\2/p' "$out" | tail -1)
   record upgrade action "$rc" "${n:-0} upgraded"
 
   # After upgrade, so it clears what upgrade left behind. That is ordering, not
