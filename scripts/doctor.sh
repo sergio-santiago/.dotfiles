@@ -95,8 +95,9 @@ else
   warn "login shell is '$LOGIN_SHELL', not fish. Run 'make default-shell'"
 fi
 
-OP_SIGN="/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
-if [[ -x "$OP_SIGN" ]]; then
+# Read from git/config, the file that uses it, rather than kept here as a copy.
+OP_SIGN="$(git config -f "$DOTFILES/git/config" gpg.ssh.program 2>/dev/null)"
+if [[ -n "$OP_SIGN" && -x "$OP_SIGN" ]]; then
   pass "1Password op-ssh-sign present (commit signing)"
 else
   warn "1Password op-ssh-sign not found. Install 1Password & enable the SSH agent"

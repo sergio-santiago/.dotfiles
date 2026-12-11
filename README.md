@@ -213,16 +213,18 @@ case is handed a throwaway one.
 | `test-brew-nudge.sh` | The reminder's thresholds, and that it stays under 5 ms per call |
 | `test-install.sh` | That `--dry-run` describes the real run exactly and creates nothing |
 | `test-doctor.sh` | That the `REQUIRED` list and the `Brewfile` have not drifted apart |
-| `test-private-sync.sh` | The secret screen, from both sides, and that a refused push copies nothing |
-| `test-git-identity.sh` | That the public identity map and the README agree, and that no work address leaks in |
+| `test-private-sync.sh` | The secret screen, from both sides, that a refused push copies nothing, that an empty local file is never pushed over the repo's copy, and that the README's scope table and layout block name every file in the map |
+| `test-git-identity.sh` | That the public identity map and the README agree, row for row, and that no work address leaks in |
 | `test-bash-guard.sh` | That the Bash hook lets safe commands through and asks for every write or deletion |
-| `test-claude-settings.sh` | That `claude/settings.json` carries no `autoMode.environment`, which `/auto-mode-setup` fills with a description of a possibly private repo |
+| `test-claude-settings.sh` | That `claude/settings.json` carries no `autoMode.environment`, which `/auto-mode-setup` fills with a description of a possibly private repo, and that every hook and status line command it names is a tracked, executable file `links.sh` links |
 | `test-claude-settings-fix.sh` | That `claude-settings-fix` starts nothing while the link is intact, starts Claude in the repo when it is broken, and that the prompt carries the key diff (and no false diff for a copy that only changed format) |
 | `test-claude-settings-nudge.sh` | That the greeting's settings reminder stays quiet while the link is intact or there is no `settings.json`, speaks in one line when it is broken, keeps its pink rule and 🔗, and stays under 5 ms per call |
 | `test-statusline.sh` | The status line's project icon (the marker table's precedence, the one-level-down pass for frameworks and languages, and that a bare `Makefile` picks nothing), that the box's rows line up, that empty usage fields stay empty, and where the context bar's zones start against the model's whole window |
-| `test-colors-check.sh` | That `colors-check.sh` exits 1 on a drifted Starship colour, a stale colour count or an unreadable core table |
+| `test-colors-check.sh` | That `colors-check.sh` exits 1 on a drifted Starship colour, a stale colour count or a stale copy of it, an unreadable core table, an undocumented fish theme hex, and FZF or statusline code that no longer matches its quote in `COLORS.md` |
 | `test-backup-check.sh` | That `make backup-check` exits 1 on every way work can still be only on the disk, one at a time against a baseline that passes, and that a `launchd` agent only warns |
 | `test-fzf-widgets.sh` | That fzf's Ctrl+R runs with the repo theme. `fzf --fish` hands `$fish_color_comment` back to fish as code, so a `#` in it turns the rest of the line into a comment |
+| `test-readme.sh` | That the README's lists which restate the tree still match it, in both directions: the Make targets table, the Tests table, the `conf.d` and `functions` lists, the load order diagram's numbers and the symlink table |
+| `test-slack-clip.sh` | That `slack-clip` keeps the promises its header makes for Slack: no URL and no markdown marks in the plain text, one `<div>` and no `<p>`, and the tags each mark becomes |
 
 Two of these exist to prove a negative, which is the harder half. `brew-maintenance` takes its brew
 executable and its stamp path from environment variables, so a fake `brew`
@@ -350,7 +352,7 @@ for you. The sections below explain each piece in detail.
 | `make default-shell` | Add Homebrew fish to `/etc/shells` and `chsh` to it |
 | `make doctor` | Verify required tools, symlinks and environment are healthy |
 | `make colors-check` | Lint the `linked_data_dark_rainbow` palette for drift |
-| `make lint` | Run ShellCheck over every tracked bash script, with the rules disabled on purpose in `.shellcheckrc` |
+| `make lint` | Run ShellCheck over every tracked bash script, with the rules disabled on purpose in `.shellcheckrc`, and fish's own parser over every tracked `.fish` file |
 | `make brew-maintenance` | Update, tidy up and review Homebrew (also `bm` in fish) |
 | `make test` | Run the test suite |
 | `make private-init` | Create the local private repo for machine-private config (no remote) |

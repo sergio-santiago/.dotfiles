@@ -454,11 +454,14 @@ assert_eq 2 "$RC"
 # doctor.sh reports this drift too. It has to read the same map, or the sync and
 # the health check end up disagreeing about which files are in scope, which is the
 # exact failure scripts/links.sh was factored out to avoid.
+# Matched on the source line itself: a mention in a comment would pass a file
+# that kept its own copy of the map.
+SOURCES_MAP='^[[:space:]]*source .*private-files\.sh'
 it "doctor.sh reads the same private file map instead of keeping its own copy"
-assert_contains "$(cat "$DOTFILES/scripts/doctor.sh")" "private-files.sh"
+assert_eq 1 "$(grep -cE "$SOURCES_MAP" "$DOTFILES/scripts/doctor.sh")"
 
 it "private-sync.sh reads it too"
-assert_contains "$(cat "$SYNC")" "private-files.sh"
+assert_eq 1 "$(grep -cE "$SOURCES_MAP" "$SYNC")"
 
 # shellcheck source=../private-files.sh
 source "$DOTFILES/scripts/private-files.sh"
@@ -467,11 +470,38 @@ assert_eq 0 "$([[ ${#PRIVATE_FILES[@]} -gt 0 ]] && echo 0 || echo 1)"
 
 # A directory in the map would defeat the point: ~/.aws/config is safe to sync and
 # ~/.aws/credentials, which a single `aws configure` creates beside it, is not.
-it "every entry is a file and not a directory"
+# Read from the map's text rather than from the disk, so the answer does not
+# depend on what this machine's $HOME happens to hold.
+it "every entry names a file and not a directory"
 MAP_DIRS=""
 for entry in "${PRIVATE_FILES[@]}"; do
-  [[ -d "${entry%%|*}" ]] && MAP_DIRS="$MAP_DIRS ${entry%%|*}"
+  src="${entry%%|*}" dest="${entry#*|}"
+  [[ "$src" == */ || "$dest" == */ || "$(basename "$src")" != "$(basename "$dest")" ]] &&
+    MAP_DIRS="$MAP_DIRS $entry"
 done
-assert_eq "" "$MAP_DIRS"
+assert_eq "" "${MAP_DIRS# }"
+
+# ── The README describes the same map ───────────────────────────────────────
+# The scope table names each $HOME file and the layout block each repo path, and
+# both are hand-written copies of private-files.sh.
+README="$DOTFILES/README.md"
+SCOPE_TABLE="$(grep -E '^\| `~/' "$README")"
+LAYOUT_BLOCK="$(awk '/^~\/\.dotfiles-private +PRIVATE/{f=1} f && /^```/{exit} f' "$README")"
+
+it "the README's scope table and layout block are found"
+assert_eq 0 "$([[ -n "$SCOPE_TABLE" && -n "$LAYOUT_BLOCK" ]] && echo 0 || echo 1)"
+
+NOT_IN_TABLE="" NOT_IN_LAYOUT=""
+for entry in "${PRIVATE_FILES[@]}"; do
+  src="${entry%%|*}" dest="${entry#*|}"
+  grep -qF -- "$(basename "$src")\`" <<<"$SCOPE_TABLE" || NOT_IN_TABLE+="$(basename "$src") "
+  grep -qF -- "$dest" <<<"$LAYOUT_BLOCK" || NOT_IN_LAYOUT+="$dest "
+done
+
+it "the README's scope table names every file in the map"
+assert_eq "" "${NOT_IN_TABLE% }"
+
+it "the README's layout block names every repo path in the map"
+assert_eq "" "${NOT_IN_LAYOUT% }"
 
 unset CASE_HOME

@@ -228,8 +228,11 @@ one change here that would alter what you see, so it is left as it is.
 
 ## ✅ How this is checked
 
-`make colors-check` compares every colour Starship declares against the canon above and
-confirms this file still counts 28. Everything else here is kept in step by hand.
+`make colors-check` compares every colour Starship declares against the canon above,
+confirms this file still counts 28 and that every copy of that number in this file and the
+README says the same, that every hex the fish theme sets is documented here, and that the
+FZF `--color` string and the statusline `COLOR_` lines quoted above are still the code's
+own text. Everything else here is kept in step by hand.
 
 **Total unique colors:** 28 (10 core + 8 extended + 4 UI + 8 bright − 2 shared: `#FFFFFF`
 and `#737994`)

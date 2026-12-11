@@ -40,3 +40,44 @@ sed 's/^### Core Colors.*/### Renamed/' "$DOTFILES/docs/COLORS.md" >"$CC_DIR/noc
 colors_run "$DOTFILES/starship/starship.toml" "$CC_DIR/nocore.md"
 it "a doc whose core table cannot be read exits 1 rather than comparing nothing"
 assert_eq 1 "$RC"
+
+# ── The checks on copies outside the palette tables ─────────────────────────
+# Each case drifts one copy and leaves everything else real.
+cc_env_run() { # VAR=value...
+  OUT="$(env STARSHIP="$DOTFILES/starship/starship.toml" COLORS_DOC="$DOTFILES/docs/COLORS.md" \
+    "$@" bash "$COLORS_CHECK" 2>&1)"
+  RC=$?
+}
+
+sed 's/28-color palette/29-color palette/' "$DOTFILES/README.md" >"$CC_DIR/readme.md"
+cc_env_run README_DOC="$CC_DIR/readme.md"
+it "a copy of the total in the README that disagrees exits 1"
+assert_eq 1 "$RC"
+
+it "and says which number is wrong"
+assert_contains "$OUT" "says 29 instead of 28"
+
+sed "s/'#4af0d1'/'#123456'/" \
+  "$DOTFILES/fish/conf.d/09-theme.fish" >"$CC_DIR/theme.fish"
+it "the drifted fish theme copy really changed, so the case below proves something"
+assert_contains "$(cat "$CC_DIR/theme.fish")" "#123456"
+
+cc_env_run FISH_THEME="$CC_DIR/theme.fish"
+it "a fish theme hex missing from COLORS.md exits 1"
+assert_eq 1 "$RC"
+
+it "and names the hex"
+assert_contains "$OUT" "#123456"
+
+sed 's/marker:84/marker:85/' "$DOTFILES/fish/conf.d/05-fzf.fish" >"$CC_DIR/fzf.fish"
+cc_env_run FZF_CONF="$CC_DIR/fzf.fish"
+it "an FZF --color string that no longer matches the quote in COLORS.md exits 1"
+assert_eq 1 "$RC"
+
+sed 's/104;213;255m/104;213;254m/' "$DOTFILES/claude/statusline.sh" >"$CC_DIR/statusline.sh"
+cc_env_run STATUSLINE="$CC_DIR/statusline.sh"
+it "a statusline COLOR_ line that no longer matches the quote in COLORS.md exits 1"
+assert_eq 1 "$RC"
+
+it "and names the colour"
+assert_contains "$OUT" "COLOR_BLUE"

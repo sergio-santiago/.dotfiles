@@ -78,7 +78,7 @@ assert_eq "" "$ORPHANS"
 
 # ── The README names the same identity files the config does ────────────────
 CONFIG_FILES="$(include_pairs | sed 's|.*/||' | sort -u)"
-README_FILES="$(grep -oE 'git/config-[a-z]+' "$GITREADME" | sed 's|git/||' | sort -u)"
+README_FILES="$(grep -E '^\| .*`git/config-[a-z]+`' "$GITREADME" | grep -oE 'git/config-[a-z]+' | sed 's|git/||' | sort -u)"
 
 it "the README's identity table names exactly the identity files in use"
 assert_eq "$CONFIG_FILES" "$README_FILES"
@@ -86,10 +86,12 @@ assert_eq "$CONFIG_FILES" "$README_FILES"
 # ── Each address in the README matches the file it claims to describe ───────
 # Row shape: | <locations> | `git/config-x` | `someone@domain` |
 MISMATCHED=""
+CHECKED=0
 while IFS= read -r row; do
   file="$(printf '%s' "$row" | grep -oE 'git/config-[a-z]+' | head -1)"
   claimed="$(printf '%s' "$row" | grep -oE '`[^`]*@[^`]+`' | tail -1 | tr -d '`')"
   [[ -n "$file" && -n "$claimed" ]] || continue
+  CHECKED=$((CHECKED + 1))
   actual="$(email_in "$DOTFILES/$file")"
   [[ "$(domain_of "$claimed")" == "$(domain_of "$actual")" ]] \
     || MISMATCHED+="$file: README says $claimed, file says $actual "
@@ -97,6 +99,10 @@ done < <(grep -E '^\| .*`git/config-[a-z]+`' "$GITREADME")
 
 it "every address in the README matches the identity file it points at"
 assert_eq "" "$MISMATCHED"
+
+# Without this an empty or reworded table checks nothing and still passes.
+it "the README's table has one row with an address per identity file"
+assert_eq "$(grep -c . <<<"$CONFIG_FILES")" "$CHECKED"
 
 # ── There is no default address, and git refuses rather than guessing ───────
 # Either default has a wrong direction: a work one put the wrong author on

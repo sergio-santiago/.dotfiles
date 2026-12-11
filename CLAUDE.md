@@ -47,10 +47,13 @@ failing test rather than a thing to remember. These already exist:
 | --- | --- |
 | `test-install.sh` | the README's `ln -sfh` block against `scripts/links.sh`, as source→destination pairs |
 | `test-doctor.sh` | the `Brewfile` against `doctor.sh`'s `REQUIRED` list, in both directions |
-| `test-private-sync.sh` | that `doctor.sh` and `private-sync.sh` read the same private file map |
+| `test-private-sync.sh` | that `doctor.sh` and `private-sync.sh` source the same private file map, and the README's scope table and layout block against it |
+| `test-readme.sh` | the README's *Make targets* table against the `Makefile`, its *Tests* table against `scripts/tests/test-*.sh`, the *conf.d/ files* and *functions/ directory* lists and the load order diagram's numbers against `fish/`, and the symlink table against `scripts/links.sh`, all in both directions |
+| `test-claude-settings.sh` | every hook and status line command in `claude/settings.json` against a tracked, executable file that `scripts/links.sh` links |
+| `test-slack-clip.sh` | the promises in `slack-clip`'s own header about what Slack needs |
 | `test-git-identity.sh` | the README's git identity table against `git/config` and its `config-*` files, by domain, `git/allowed_signers` against `user.signingkey`, plus no stray address in the public repo |
 | `test-brew-nudge.sh` | the two visual claims the README makes about the reminder: the `▌` rule and its orange/cyan colours |
-| `colors-check.sh` | Starship's declared colours against `docs/COLORS.md`, plus its total count. `test-colors-check.sh` proves it fails on drift |
+| `colors-check.sh` | Starship's declared colours against `docs/COLORS.md`, its total count and every copy of it in the prose, the fish theme's hexes, and the FZF and statusline code `COLORS.md` quotes. `test-colors-check.sh` proves it fails on drift |
 
 **When you add a doc claim that restates code, add the comparison to a test.** When you
 cannot, see mechanism two.
@@ -62,10 +65,11 @@ This is deliberately a lookup and not an instruction to re-read the README.
 
 | If you changed | Check |
 | --- | --- |
-| `scripts/links.sh` | README *Repository layout & symlink map* table, and the `ln -sfh` block under *Symlink configs*. `test-install.sh` covers the second one only |
-| `Brewfile` | README *CLI tools* and *Apps (casks)* tables, and `doctor.sh`'s `REQUIRED`. Note a formula whose binary has a different name needs the mapping in `test-doctor.sh` too |
-| `Makefile` targets | README *Make targets* table |
-| added or removed a test file | README *Tests* table |
+| `scripts/links.sh` | README *Repository layout & symlink map* table and its diagram, and the `ln -sfh` block under *Symlink configs*. `test-readme.sh` and `test-install.sh` cover the table and the block, not the diagram |
+| `Brewfile` | README *CLI tools* and *Apps (casks)* tables, and `doctor.sh`'s `REQUIRED`. Note a formula whose binary has a different name needs the mapping in `test-doctor.sh` too, and a formula from a third-party tap needs its `brew trust` line in the Makefile's `brew` target |
+| `scripts/bin/brew-maintenance` | README *Homebrew maintenance* (steps table, sample output, stamp path), and the `brew_nudge` threshold if the stamp format changed |
+| `Makefile` targets | README *Make targets* table (`test-readme.sh` compares the names, not the descriptions) |
+| added or removed a test file | README *Tests* table (`test-readme.sh` compares the names), and the table above if it compares a doc with code |
 | `fish/conf.d/` filenames or numbering | README *Fish load order* diagram and the *conf.d/ files* list |
 | `fish/functions/` | README *functions/ directory* list |
 | any colour, anywhere | `docs/COLORS.md` and `make colors-check` |
@@ -73,7 +77,8 @@ This is deliberately a lookup and not an instruction to re-read the README.
 | the `gh repo create` hint printed by `private-sync.sh init` | the same command in the README's *Creating the remote is a manual step*. The README's copy carries the repo description, the script's is the short form, and they have to stay compatible |
 | the README or `.gitignore` heredocs inside `private-sync.sh init` | the live copies in `~/.dotfiles-private`. `init` only writes them when the repo does not exist yet, so an existing clone keeps the old text: regenerate into a temp dir with `DOTFILES_PRIVATE=/tmp/x private-sync.sh init`, copy the file across, and commit it there too |
 | `claude/settings.json` hooks | README *Claude Code* bullets, and `test-claude-settings.sh` |
-| `claude/statusline.sh` | the script's own header (layout diagram, inputs, dependencies), the README *Claude Code* bullet, and `test-statusline.sh` if `LANG_MARKERS` changed |
+| `claude/statusline.sh` | the script's own header (layout diagram, inputs, dependencies), the README *Claude Code* bullet, and `test-statusline.sh` if `LANG_MARKERS`, the box layout or the context bar's window or zones changed. `COLOR_` lines are quoted in `docs/COLORS.md` and checked by `make colors-check` |
+| `claude/rules/` or `claude/CLAUDE.md` | the README *Claude Code* bullet and the Context7 manual step |
 | `claude/hooks/bash-guard.py` | the README *Claude Code* bullet that lists what it asks for, and `test-bash-guard.sh` |
 | `.shellcheckrc` disable list | the reason comment for each code in the file itself, which the README's `make lint` row points to |
 | `ssh/config` include order | the rationale comment in the file itself, and the README's SSH section |
@@ -89,7 +94,7 @@ sees. This has already produced one wrong "fix" in this repo's history.
 Currently marked as measured rather than guaranteed:
 
 - the login shell timing in the README's *The reminder* section
-- `brew_nudge`'s per-call cost, in the same paragraph
+- `brew_nudge`'s per-call cost, in the same paragraph and in the `brew_nudge.fish` header
 
 If you cannot verify a number the way it was originally measured, leave it and say so.
 Prefer deleting an unmaintainable number over inventing a fresh one.

@@ -6,12 +6,16 @@
 #   Best-effort lint for the linked_data_dark_rainbow palette, synced by hand
 #   across several tools (docs/COLORS.md is the source of truth). Flags the most
 #   likely drift: a Starship color whose hex no longer matches the Core Colors
-#   table in COLORS.md, or a "total unique colors" count that no longer matches
-#   the hexes in its four palette tables. Exits 1 on either.
+#   table in COLORS.md, a "total unique colors" count that no longer matches
+#   the hexes in its four palette tables or a copy of that count in the prose,
+#   a fish theme hex missing from COLORS.md, and the FZF --color string or the
+#   statusline COLOR_ lines that COLORS.md quotes and the code no longer says.
+#   Exits 1 on any of them.
 #   Intentionally shallow: green means "no obvious drift", not a formal proof.
 #
-#   STARSHIP and COLORS_DOC can be overridden from the environment, which is
-#   how the test suite hands it a drifted copy.
+#   STARSHIP, COLORS_DOC, README_DOC, FISH_THEME, FZF_CONF and STATUSLINE can be
+#   overridden from the environment, which is how the test suite hands it a
+#   drifted copy.
 #
 # Usage:
 #   ./scripts/colors-check.sh   |   make colors-check
@@ -22,6 +26,10 @@ set -uo pipefail
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STARSHIP="${STARSHIP:-$DOTFILES/starship/starship.toml}"
 COLORS_DOC="${COLORS_DOC:-$DOTFILES/docs/COLORS.md}"
+README_DOC="${README_DOC:-$DOTFILES/README.md}"
+FISH_THEME="${FISH_THEME:-$DOTFILES/fish/conf.d/09-theme.fish}"
+FZF_CONF="${FZF_CONF:-$DOTFILES/fish/conf.d/05-fzf.fish}"
+STATUSLINE="${STATUSLINE:-$DOTFILES/claude/statusline.sh}"
 
 if [[ -t 1 ]]; then
   BOLD=$'\033[1m'; RESET=$'\033[0m'
@@ -92,6 +100,66 @@ if [[ -f "$COLORS_DOC" ]]; then
   fi
 else
   warn "docs/COLORS.md not found"
+fi
+
+# The same total is repeated in the prose of both docs ("All 28 unique colors",
+# "28-color palette", "· 28 colors"). Each copy has to match the declared one.
+if [[ -n "${declared:-}" ]]; then
+  copies="$(cat "$COLORS_DOC" "$README_DOC" 2>/dev/null |
+    grep -oiE 'All [0-9]+ unique colou?rs|[0-9]+-colou?r palette|· [0-9]+ colou?rs' |
+    grep -oE '[0-9]+')"
+  wrong="$(grep -vx "$declared" <<<"$copies" | sort -u | tr '\n' ' ')"
+  if [[ -z "$copies" ]]; then
+    warn "found no copy of the total in the prose, so the pattern above has gone stale"
+  elif [[ -z "$wrong" ]]; then
+    pass "every copy of the total in COLORS.md and README.md says $declared ($(grep -c . <<<"$copies") found)"
+  else
+    warn "a copy of the total in COLORS.md or README.md says ${wrong% } instead of $declared"
+  fi
+fi
+
+# Every hex the fish theme sets has to be a colour COLORS.md knows. Membership,
+# not a section: fish reuses palette colours the Fish section does not repeat.
+head "🐟 Fish theme vs COLORS.md"
+if [[ -f "$FISH_THEME" ]]; then
+  missing=""
+  while IFS= read -r hex; do
+    grep -qi -- "#$hex" "$COLORS_DOC" || missing+="#$hex "
+  done < <(grep -E '^set -g fish_color_' "$FISH_THEME" | grep -oiE "[' #][0-9a-f]{6}'" |
+    grep -oiE '[0-9a-f]{6}' | tr 'A-F' 'a-f' | sort -u)
+  if [[ -z "$missing" ]]; then
+    pass "every fish_color_ hex is documented"
+  else
+    warn "09-theme.fish uses ${missing% }, not in COLORS.md"
+  fi
+else
+  warn "09-theme.fish not found"
+fi
+
+# COLORS.md quotes the FZF --color string and the statusline COLOR_ lines
+# verbatim, so the code and the quote have to stay the same text.
+head "📎 Quoted code in COLORS.md"
+fzf_code="$(grep -oE -- '--color=dark,[^ '"'"']+' "$FZF_CONF" 2>/dev/null | sed -n 1p)"
+fzf_doc="$(awk '/^### FZF/{f=1} f && /^```bash/{c=1; next} c && /^```/{exit} c' "$COLORS_DOC" |
+  tr -d ' \n')"
+if [[ -n "$fzf_code" && "$fzf_code" == "$fzf_doc" ]]; then
+  pass "the FZF --color string matches 05-fzf.fish"
+else
+  warn "the FZF --color string in COLORS.md (${fzf_doc:-none}) differs from 05-fzf.fish (${fzf_code:-none})"
+fi
+
+quoted="$(grep -E "^readonly COLOR_" "$COLORS_DOC")"
+stale=""
+while IFS= read -r line; do
+  [[ -z "$line" ]] && continue
+  grep -qxF -- "$line" "$STATUSLINE" 2>/dev/null || stale+="${line%%=*} "
+done <<<"$quoted"
+if [[ -z "$quoted" ]]; then
+  warn "COLORS.md quotes no statusline COLOR_ line, so the pattern above has gone stale"
+elif [[ -z "$stale" ]]; then
+  pass "the $(grep -c . <<<"$quoted") statusline COLOR_ lines match statusline.sh"
+else
+  warn "COLORS.md quotes lines that statusline.sh no longer has: ${stale% }"
 fi
 
 head "📋 Summary"
