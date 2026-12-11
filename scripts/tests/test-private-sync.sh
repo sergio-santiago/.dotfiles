@@ -329,6 +329,41 @@ assert_contains "$OUT" "differs from the pushed copy"
 it "status warns that a repo with no remote is not backed up anywhere"
 assert_contains "$OUT" "no remote"
 
+# doctor against the throwaway HOME and private repo, for the cases below that
+# check it agrees with status.
+doctor_run() {
+  OUT="$(env HOME="$CASE_HOME" XDG_CACHE_HOME="$CASE_HOME/.cache" \
+    DOTFILES_PRIVATE="$PRIV" bash "$DOTFILES/scripts/doctor.sh" 2>&1)"
+}
+
+# ── an empty local file is a pull waiting to happen, never a push ───────────
+# make link creates ~/.ssh/config.private empty on a new machine. Between cloning
+# the private repo and pulling from it, the advice has to point at pull, and a push
+# must not carry the empty file over the host list.
+fresh_priv_home
+priv_run init >/dev/null
+priv_run push >/dev/null
+HOSTS="$(cat "$PRIV/ssh/config.private")"
+: >"$CASE_HOME/.ssh/config.private"
+
+priv_run status
+it "status calls an empty local file with content in the repo a pull, not a push"
+assert_contains "$OUT" "is empty here but not in the repo. 'make private-pull' restores it"
+
+it "and its closing advice does not suggest a push"
+assert_not_contains "$OUT" "make private-push"
+
+doctor_run
+it "doctor gives the same advice for the empty file"
+assert_contains "$OUT" "is empty here but not in the repo. 'make private-pull' restores it"
+
+priv_run push
+it "push leaves the repo's host list as it was"
+assert_eq "$HOSTS" "$(cat "$PRIV/ssh/config.private")"
+
+it "and says why it skipped the empty file"
+assert_contains "$OUT" "is empty here but not in the repo, so it is not copied over it"
+
 # ── status and doctor see both directions against the remote ────────────────
 # A bare repo stands in for GitHub, and a second clone commits to it, so the
 # private repo can be put behind and then diverged without any network.
@@ -337,10 +372,6 @@ git_test() { # repo args...
   env GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid \
     GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid \
     git -C "$repo" "$@" >/dev/null 2>&1
-}
-doctor_run() {
-  OUT="$(env HOME="$CASE_HOME" XDG_CACHE_HOME="$CASE_HOME/.cache" \
-    DOTFILES_PRIVATE="$PRIV" bash "$DOTFILES/scripts/doctor.sh" 2>&1)"
 }
 
 fresh_priv_home

@@ -237,6 +237,10 @@ else
       warn "$P_NAME is missing here. 'make private-pull' restores it"
     elif cmp -s "$P_SRC" "$P_DEST"; then
       pass "$P_NAME is in sync"
+    elif [[ ! -s "$P_SRC" ]]; then
+      # make link leaves an empty ~/.ssh/config.private, and a push from here would
+      # empty the repo's copy. Same wording as private-sync.sh status.
+      warn "$P_NAME is empty here but not in the repo. 'make private-pull' restores it"
     else
       warn "$P_NAME differs from the pushed copy. Run 'make private-push'"
     fi

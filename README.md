@@ -805,6 +805,7 @@ kind of drift separately:
 |-------------|----------|
 | `has never been pushed` | a file in the map has no copy in the repo at all |
 | `differs from the pushed copy` | you edited the live file and did not push |
+| `is empty here but not in the repo` | a new machine where `make link` left the file empty. Pull, never push: `make private-push` skips it rather than empty the repo's copy |
 | `is N commit(s) ahead of its remote` | committed locally, still only on this laptop |
 | `is N commit(s) behind its remote` | the remote has commits this clone has not pulled |
 | `has diverged from its remote` | both sides have commits the other lacks, so a push would be rejected. Reconcile by hand |

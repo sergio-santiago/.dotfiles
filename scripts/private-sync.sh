@@ -296,20 +296,27 @@ do_status() {
     return 0
   fi
 
-  local entry src dest differs=0
+  # Counted apart, because the fix runs in opposite directions: a push would carry
+  # an empty or missing file over the good copy in the repo.
+  local entry src dest pushes=0 pulls=0
   for entry in "${PRIVATE_FILES[@]}"; do
     src="$(src_of "$entry")"; dest="$(dest_of "$entry")"
     if [[ ! -f "$src" && ! -f "$dest" ]]; then
       warn "$(tilde "$src") exists in neither place"
     elif [[ ! -f "$dest" ]]; then
-      warn "$(tilde "$src") has never been pushed"; differs=$((differs + 1))
+      warn "$(tilde "$src") has never been pushed"; pushes=$((pushes + 1))
     elif [[ ! -f "$src" ]]; then
       warn "$(tilde "$src") is missing here but is in the repo. 'make private-pull' restores it"
-      differs=$((differs + 1))
+      pulls=$((pulls + 1))
     elif cmp -s "$src" "$dest"; then
       ok "$(tilde "$src") is in sync"
+    elif [[ ! -s "$src" ]]; then
+      # make link creates an empty ~/.ssh/config.private on a new machine, so this is
+      # the state between cloning the private repo and pulling from it.
+      warn "$(tilde "$src") is empty here but not in the repo. 'make private-pull' restores it"
+      pulls=$((pulls + 1))
     else
-      warn "$(tilde "$src") differs from the pushed copy"; differs=$((differs + 1))
+      warn "$(tilde "$src") differs from the pushed copy"; pushes=$((pushes + 1))
     fi
   done
 
@@ -339,7 +346,8 @@ do_status() {
     fi
   fi
 
-  ((differs)) && info "run 'make private-push' to update the repo from \$HOME"
+  ((pushes)) && info "run 'make private-push' to update the repo from \$HOME"
+  ((pulls)) && info "run 'make private-pull' to restore \$HOME from the repo"
   return 0
 }
 
@@ -373,6 +381,14 @@ do_push() {
     fi
     if cmp -s "$src" "$dest" 2>/dev/null; then
       ok "$(tilde "$src") unchanged"
+      continue
+    fi
+    # An empty file never replaces a copy with content. On a new machine make link
+    # creates an empty ~/.ssh/config.private, and pushing it before a pull would
+    # empty the host list in the repo and on the remote. Emptying it on purpose is
+    # done in the repo by hand.
+    if [[ ! -s "$src" && -s "$dest" ]]; then
+      warn "$(tilde "$src") is empty here but not in the repo, so it is not copied over it. 'make private-pull' restores it"
       continue
     fi
     if ((DRY)); then
