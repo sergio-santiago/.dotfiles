@@ -1814,7 +1814,7 @@ The script should do this: \(ai.prompt)</string>
 				<key>editor</key>
 				<string>com.github.atom</string>
 				<key>text</key>
-				<string>/Applications/PhpStorm.app/Contents/MacOS/phpstorm --line \2 \1</string>
+				<string>/Applications/OpenIDEA.app/Contents/Resources/bin/openidea --line \2 \1</string>
 			</dict>
 			<key>Send Code When Idle</key>
 			<false/>
