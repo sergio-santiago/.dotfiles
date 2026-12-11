@@ -411,8 +411,15 @@ do_push() {
 
   head "📦 Commit"
   if ((DRY)); then
-    if ((copied)); then
-      plan "commit $copied change(s) as 'chore: sync private config'"
+    # The real run commits whatever the repo holds, not only this run's copies:
+    # `make memory-snapshot` leaves claude-memory/ there for the next push.
+    local pending
+    pending="$(git -C "$PRIVATE_REPO" status --porcelain | wc -l | tr -d ' ')"
+    if ((pending)); then
+      plan "include $pending change(s) already in the repo, such as claude-memory/"
+    fi
+    if ((copied || pending)); then
+      plan "commit $((copied + pending)) change(s) as 'chore: sync private config'"
       if git -C "$PRIVATE_REPO" remote get-url origin >/dev/null 2>&1; then
         plan "push to origin"
       else

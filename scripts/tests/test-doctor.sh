@@ -11,9 +11,8 @@
 #
 # And doctor.sh promises in its own header that it touches nothing it manages. That
 # is checked by running it against a throwaway HOME and asserting the four trees the
-# installer owns are still absent afterwards. Deliberately not "the HOME is empty":
-# doctor asks `brew outdated`, and brew writes its own bootsnap cache under
-# ~/Library/Caches on the way, which is brew's business and not a config change.
+# installer owns are still absent afterwards. brew is a fake answering with an
+# empty outdated list, so the suite never reaches the real Homebrew or the network.
 ################################################################################
 
 DOCTOR="$DOTFILES/scripts/doctor.sh"
@@ -67,8 +66,12 @@ assert_eq "" "${EXTRA% }"
 # A throwaway HOME with nothing in it: every symlink check fails, which is what
 # makes the exit status below deterministic instead of a verdict on this machine.
 DOCTOR_HOME="$(mktemp -d "$SCRATCH/doctorhome.XXXXXX")"
+QUIET_BREW="$(mktemp -d "$SCRATCH/quietbrew.XXXXXX")"
+printf '#!/bin/sh\n[ "$1" = outdated ] && echo %s\nexit 0\n' "'{\"formulae\":[],\"casks\":[]}'" \
+  >"$QUIET_BREW/brew"
+chmod +x "$QUIET_BREW/brew"
 DOCTOR_OUT="$(env HOME="$DOCTOR_HOME" XDG_CACHE_HOME="$DOCTOR_HOME/.cache" \
-  bash "$DOCTOR" 2>&1)"
+  PATH="$QUIET_BREW:$PATH" bash "$DOCTOR" 2>&1)"
 DOCTOR_RC=$?
 
 it "doctor.sh creates none of the trees the installer owns"

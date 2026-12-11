@@ -9,8 +9,10 @@
 #
 #   Read-only where it counts: it creates, moves and rewrites nothing under
 #   ~/.config, ~/.claude, ~/.ssh or ~/.local/bin, which scripts/tests/test-doctor.sh
-#   asserts. It does ask brew for the outdated list, and brew writes its own caches
-#   while answering. That is brew's bookkeeping, not a change to anything here.
+#   asserts. It does ask brew for the outdated list. With brew's API index already
+#   cached that is offline and writes nothing. Without it, brew downloads and caches
+#   the index while answering, which is brew's bookkeeping, not a change to anything
+#   here.
 #
 # Usage:
 #   ./scripts/doctor.sh   |   make doctor
@@ -163,7 +165,8 @@ if command -v brew >/dev/null 2>&1; then
 
   # HOMEBREW_NO_AUTO_UPDATE is what makes this free: `brew outdated` then compares
   # the Cellar against the already-cached API index, touching neither the network
-  # nor any cache file. It still costs ~0.5s, which is why it lives here and not
+  # nor any cache file (when there is no cached index yet, brew fetches one). It
+  # still costs ~0.5s, which is why it lives here and not
   # in the shell greeting.
   if command -v jq >/dev/null 2>&1; then
     OUTDATED_JSON="$(HOMEBREW_NO_AUTO_UPDATE=1 brew outdated --json 2>/dev/null)"

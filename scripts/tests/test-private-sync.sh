@@ -331,10 +331,32 @@ assert_contains "$OUT" "no remote"
 
 # doctor against the throwaway HOME and private repo, for the cases below that
 # check it agrees with status.
+# brew is a fake with nothing outdated, so these runs never reach the real
+# Homebrew or the network.
+QUIET_BREW="$(mktemp -d "$SCRATCH/quietbrew.XXXXXX")"
+printf '#!/bin/sh\n[ "$1" = outdated ] && echo %s\nexit 0\n' "'{\"formulae\":[],\"casks\":[]}'" \
+  >"$QUIET_BREW/brew"
+chmod +x "$QUIET_BREW/brew"
 doctor_run() {
-  OUT="$(env HOME="$CASE_HOME" XDG_CACHE_HOME="$CASE_HOME/.cache" \
+  OUT="$(env HOME="$CASE_HOME" XDG_CACHE_HOME="$CASE_HOME/.cache" PATH="$QUIET_BREW:$PATH" \
     DOTFILES_PRIVATE="$PRIV" bash "$DOTFILES/scripts/doctor.sh" 2>&1)"
 }
+
+# ── the dry run plans what the real run will commit ─────────────────────────
+# memory-snapshot writes into the repo and leaves the commit to the next push, so
+# a dry run that looked only at its own copies announced "nothing to commit"
+# right before a real run that committed and pushed.
+fresh_priv_home
+priv_run init >/dev/null
+priv_run push >/dev/null
+mkdir -p "$PRIV/claude-memory"
+printf 'a note\n' >"$PRIV/claude-memory/note.md"
+priv_run push --dry-run
+it "push --dry-run announces the commit of changes already in the repo"
+assert_contains "$OUT" "already in the repo"
+
+it "and does not say there is nothing to commit"
+assert_not_contains "$OUT" "nothing to commit"
 
 # ── an empty local file is a pull waiting to happen, never a push ───────────
 # make link creates ~/.ssh/config.private empty on a new machine. Between cloning
