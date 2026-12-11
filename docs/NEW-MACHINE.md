@@ -88,7 +88,7 @@ are in the `Brewfile` instead and arrived with `make install`.
 |-----|-------|
 | Slack | App Store |
 | Linear | [linear.app](https://linear.app/) |
-| PhpStorm | [jetbrains.com/phpstorm](https://www.jetbrains.com/phpstorm/download/), only when a job needs it |
+| OpenIDEA | [openidea.sh](https://openidea.sh/), only when a job needs it. Updates itself |
 
 Chrome's web apps (YouTube Music, Calendar, Meet) come back on their own once Chrome sync is on.
 

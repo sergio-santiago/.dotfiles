@@ -11,7 +11,6 @@
 #
 # Notes:
 #   - Configuration is stored in ~/.config/starship.toml (symlinked from dotfiles).
-#   - Disable in JetBrains IDEs by overriding STARSHIP_CONFIG (see README).
 # ==============================================================================
 
 status --is-interactive; or exit

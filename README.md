@@ -114,7 +114,6 @@ This repository contains my personal macOS development environment configuration
     - [🧠 Git identities (multi-account)](#-git-identities-multi-account)
     - [🪄 Manual steps (not automatable)](#-manual-steps-not-automatable)
     - [🐟 Fish Shell Configuration Structure](#-fish-shell-configuration-structure)
-    - [🧩 Disable Starship in JetBrains IDEs](#-disable-starship-in-jetbrains-ides-terminal)
     - [🔐 SSH Configuration (Public/Private Split)](#-ssh-configuration-publicprivate-split)
     - [🗝️ Machine-private config (the second repo)](#️-machine-private-config-the-second-repo)
     - [💻 iTerm2 Configuration (Theme, Colors & Profiles)](#-iterm2-configuration-theme-colors--profiles)
@@ -724,23 +723,6 @@ set -eU <name>       # per variable, then open a new shell
 `_ZO_FZF_OPTS` is the one worth checking first. If it is set, `zi` loses zoxide's own fzf flags
 including `--no-sort`, and the results come back ordered by fuzzy score instead of by frecency. See
 the comment in `05-fzf.fish` for what that costs.
-
----
-
-### 🧩 Disable Starship in JetBrains IDEs Terminal
-
-If custom Starship config renders incorrectly in the integrated terminal of JetBrains IDEs,
-you can disable it by overriding the config path:
-
-1. Go to **Preferences > Tools > Terminal**
-2. Set the shell path to:
-
-   ```bash
-   env STARSHIP_CONFIG=/dev/null /opt/homebrew/bin/fish
-    ```
-
-This launches fish with an empty Starship config, disabling the prompt in JetBrains IDE
-without affecting your normal terminal.
 
 ---
 
