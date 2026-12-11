@@ -21,15 +21,14 @@ install what this machine needs and skip the rest.
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+# The installer does not put brew on this zsh session's PATH. fish does it later on its own
+eval "$(/opt/homebrew/bin/brew shellenv)"
 
 # HTTPS, because SSH does not work yet: ~/.ssh/config is created by `make link` below
 git clone https://github.com/sergio-santiago/.dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
 make link-dry        # read the plan first
-# Homebrew refuses formulae from third-party taps until trusted. Trust the one
-# formula the Brewfile takes from a tap, not the whole tap
-brew tap marks-zyz/tap && brew trust --formula marks-zyz/tap/nomicswitch
-make install         # Brewfile + every symlink
+make install         # Brewfile (trusting its one tap formula) + every symlink
 make default-shell   # fish as the login shell
 
 # SSH works from here on, so switch the remote to it

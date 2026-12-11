@@ -323,6 +323,8 @@ The core of it:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+# The installer does not put brew on this zsh session's PATH. fish does it later on its own
+eval "$(/opt/homebrew/bin/brew shellenv)"
 
 # HTTPS on purpose: SSH only works once `make link` has pointed ~/.ssh/config at 1Password
 git clone https://github.com/sergio-santiago/.dotfiles.git ~/.dotfiles
@@ -374,10 +376,12 @@ git clone git@github.com:sergio-santiago/.dotfiles.git ~/.dotfiles
 ### 📦 Install dependencies with Brewfile
 
 Development environment is reproducible with [Homebrew](https://brew.sh) and a `Brewfile`.  
-Run the following command to install CLI tools and apps:
+Run the following command to install CLI tools and apps. It trusts the one formula the Brewfile
+takes from a third-party tap (`marks-zyz/tap/nomicswitch`) first, since Homebrew refuses untrusted
+tap formulae:
 
 ```bash
-brew bundle --file ~/.dotfiles/Brewfile
+make brew
 ```
 
 This will install:
