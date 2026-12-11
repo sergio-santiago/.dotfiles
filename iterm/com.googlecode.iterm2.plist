@@ -2108,7 +2108,7 @@ The script should do this: \(ai.prompt)</string>
 			<key>Window Type</key>
 			<integer>0</integer>
 			<key>Working Directory</key>
-			<string>/Users/sergiosantiago</string>
+			<string>/Users/sergio</string>
 		</dict>
 	</array>
 	<key>OpenArrangementAtStartup</key>
