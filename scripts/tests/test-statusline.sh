@@ -14,6 +14,9 @@
 # The render cases draw the whole box and check that its rows line up, and that
 # an empty usage field from the JSON stays empty instead of shifting into the
 # field beside it.
+#
+# The context cases check that the bar measures tokens against the model's whole
+# window, and where each zone starts.
 ################################################################################
 
 STATUSLINE="$DOTFILES/claude/statusline.sh"
@@ -101,9 +104,9 @@ assert_eq "$(bash -c 'source "$1"; for e in "${LANG_MARKERS[@]}"; do [[ $e == RU
 # the layout documents (Nerd Font private-use glyphs are one cell, East Asian
 # wide two), so a padding mistake shows up as rows of different widths.
 
-sl_render() { # dir context_percent rate_limits_json
-  printf '{"model":{"display_name":"Opus"},"workspace":{"current_dir":"%s"},"context_window":{"used_percentage":%s},"rate_limits":%s}' \
-    "$1" "$2" "$3" |
+sl_render() { # dir context_tokens rate_limits_json [context_window_size]
+  printf '{"model":{"display_name":"Opus"},"workspace":{"current_dir":"%s"},"context_window":{"total_input_tokens":%s,"context_window_size":%s},"rate_limits":%s}' \
+    "$1" "$2" "${4:-1000000}" "$3" |
     env HOME="$SL_HOME" bash "$STATUSLINE" | sed $'s/\x1b\\[[0-9;]*m//g'
 }
 
@@ -131,27 +134,51 @@ mkdir -p "$SL_SHORT" "$SL_LONG"
 SL_RESET=$(( $(date +%s) + 3600 ))
 
 for dir in "$SL_SHORT" "$SL_LONG"; do
-  OUT="$(sl_render "$dir" 42 "{\"five_hour\":{\"used_percentage\":30,\"resets_at\":$SL_RESET}}")"
+  OUT="$(sl_render "$dir" 420000 "{\"five_hour\":{\"used_percentage\":30,\"resets_at\":$SL_RESET}}")"
   it "$(basename "$dir" | cut -c1-12): the box has five rows"
   assert_eq 5 "$(grep -c . <<< "$OUT")"
   it "$(basename "$dir" | cut -c1-12): every row has the same width and the divider in the same column"
   assert_eq 1 "$(sl_geometry <<< "$OUT" | sort -u | grep -c .)"
 done
 
-OUT="$(sl_render "$SL_SHORT" 42 '{}')"
+OUT="$(sl_render "$SL_SHORT" 420000 '{}')"
 it "no rate limits at all says so instead of drawing an empty bar"
 assert_contains "$OUT" "no usage data yet"
 
 it "and the context cell beside it keeps its own value"
 assert_contains "$OUT" "42%"
 
-OUT="$(sl_render "$SL_SHORT" 7 '{"five_hour":{"used_percentage":30}}')"
+OUT="$(sl_render "$SL_SHORT" 70000 '{"five_hour":{"used_percentage":30}}')"
 it "usage with no reset time keeps the percentage in the usage cell"
 assert_contains "$(sed -n 4p <<< "$OUT")" "30%"
 
 it "and the empty reset field does not pull it into the context cell"
 assert_contains "$(sed -n 3p <<< "$OUT")" "7%"
 
-OUT="$(sl_render "$SL_SHORT" 7 "{\"five_hour\":{\"resets_at\":$SL_RESET}}")"
+OUT="$(sl_render "$SL_SHORT" 70000 "{\"five_hour\":{\"resets_at\":$SL_RESET}}")"
 it "a reset time with no percentage still reads as no usage data"
 assert_contains "$OUT" "no usage data yet"
+
+# The context bar's reference and zones. Row 3 is the context cell.
+sl_context() { sl_render "$SL_SHORT" "$1" '{}' "$2" | sed -n 3p; }
+
+it "a 1M model measures against its whole window"
+assert_contains "$(sl_context 100000 1000000)" "10%"
+
+it "warm starts at 200K"
+assert_contains "$(sl_context 200000 1000000)" "warm"
+
+it "heavy starts at 400K, past the window Anthropic tunes auto to"
+assert_contains "$(sl_context 400000 1000000)" "heavy"
+
+it "and stays heavy just under 600K"
+assert_contains "$(sl_context 590000 1000000)" "heavy"
+
+it "compact! starts at 600K"
+assert_contains "$(sl_context 600000 1000000)" "compact!"
+
+it "a 200K model measures against its own window"
+assert_contains "$(sl_context 120000 200000)" "compact!"
+
+it "no token count or window yet reads as empty, not as an error"
+assert_contains "$(sl_context null null)" "00%"

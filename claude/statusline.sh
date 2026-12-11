@@ -21,12 +21,27 @@
 #   Fields consumed (all native, no external trackers):
 #     .model.display_name                        → model name
 #     .workspace.current_dir  (fallback .cwd)    → folder
-#     .context_window.used_percentage            → context bar %
+#     .context_window.total_input_tokens         → context bar % (tokens in context)
+#     .context_window.context_window_size        → context bar % (the model's window)
 #     .rate_limits.five_hour.used_percentage     → usage bar %
 #     .rate_limits.five_hour.resets_at           → reset countdown
 #
-# Context zones (thresholds sourced from Claude Code community data):
-#   <20% fresh · 20-50% warm · 50-60% heavy · 60%+ compact!
+# Context bar:
+#   The % is tokens in context against the model's whole window (1M on Opus 5.5),
+#   and settings.json sets autoCompactWindow to 1M, so compacting is a manual call
+#   and auto-compaction (~967K) is only a safety net.
+#   Not .context_window.used_percentage: since Claude Code 2.1.336 it measures
+#   against the auto-compact window, so its meaning would follow that setting
+#   (it read 25% at 100K tokens under the 400K `auto` of 2.1.334).
+#
+# Context zones, by what they mean on a 1M window:
+#   <20% fresh     under 200K, no noticeable degradation
+#   20-40% warm    200K-400K, inside the 400K Anthropic tunes `auto` to
+#   40-60% heavy   400K-600K, past that point: more cost per turn, and long
+#                  context degrades as a slope, not at a cliff
+#   60%+ compact!  600K and up, time to /compact
+#   The 400K line is a judgement call (Anthropic picked it for cost and some
+#   community status lines turn red there), not a measured quality cliff.
 #
 # Output:
 #   5-line table with ANSI colors:
@@ -680,7 +695,7 @@ format_statusline() {
 
     local zone_icon zone_text zone_color
     if   (( percent_int < 20 )); then zone_icon="$ICON_ZONE_FRESH";   zone_text="fresh";    zone_color="$COLOR_CYAN"
-    elif (( percent_int < 50 )); then zone_icon="$ICON_ZONE_WARM";    zone_text="warm";     zone_color="$COLOR_YELLOW"
+    elif (( percent_int < 40 )); then zone_icon="$ICON_ZONE_WARM";    zone_text="warm";     zone_color="$COLOR_YELLOW"
     elif (( percent_int < 60 )); then zone_icon="$ICON_ZONE_HEAVY";   zone_text="heavy";    zone_color="$COLOR_ORANGE"
     else                              zone_icon="$ICON_ZONE_COMPACT"; zone_text="compact!"; zone_color="$COLOR_RED"
     fi
@@ -702,10 +717,12 @@ main() {
     input=$(parse_input)
 
     local json_output model_name current_dir folder_name context_percent session_pct session_reset
-    json_output=$(echo "$input" | jq -r '[
+    json_output=$(echo "$input" | jq -r '
+        (.context_window.context_window_size // 0) as $window
+        | [
         .model.display_name // "Claude",
         .workspace.current_dir // .cwd // ".",
-        .context_window.used_percentage // 0,
+        (if $window > 0 then (.context_window.total_input_tokens // 0) * 100 / $window | round else 0 end),
         .rate_limits.five_hour.used_percentage // "",
         .rate_limits.five_hour.resets_at // ""
     ] | @tsv')

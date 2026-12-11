@@ -64,6 +64,10 @@ This repository contains my personal macOS development environment configuration
 - 🤖 **Claude Code**
     - Custom boxed two-column status line: a project icon, the folder, git branch and state, diff
       stats, the model, a context bar with its zone tag, and the 5-hour usage bar.
+    - The context bar measures tokens against the model's whole window: fresh under 200K, warm
+      to 400K (the window Claude Code's `auto` auto-compaction is tuned to), heavy to 600K and
+      `compact!` beyond. `autoCompactWindow` is set to 1M in `settings.json`, so compacting is
+      a manual call and auto-compaction is only a safety net.
     - The project icon comes from marker files in the repo root (framework, language, runtime or
       build tool, falling back to a folder icon). Frameworks and languages are also looked for one
       directory down, so a Symfony app in `app/` beats a root `tsconfig.json`.
