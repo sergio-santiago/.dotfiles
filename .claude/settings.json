@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(make install *)",
+      "Bash(make brew *)",
+      "Bash(make link *)",
+      "Bash(make default-shell *)",
+      "Bash(make brew-maintenance *)",
+      "Bash(make private-init *)",
+      "Bash(make private-push *)",
+      "Bash(make private-pull *)",
+      "Bash(make memory-snapshot *)"
+    ]
+  }
+}

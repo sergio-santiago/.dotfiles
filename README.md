@@ -73,6 +73,10 @@ This repository contains my personal macOS development environment configuration
       directory down, so a Symfony app in `app/` beats a root `tsconfig.json`.
     - Usage quota bar with 5-hour utilization percentage, gradient bar, and reset countdown.
     - Granular permission rules: read-only git/gh commands auto-allowed, mutations require confirmation.
+      `make` and `git branch` are allowed too, except `git branch -D` and `-f`, which ask in every
+      repo. Inside this repo only, `.claude/settings.json` adds an `ask` for the `make` targets that
+      install, link, change the shell or touch the private repo, so the global `make` allow keeps
+      working in other projects.
       Where a prefix rule cannot tell safe from unsafe, `hooks/bash-guard.py` reads the whole
       command: `gh api` asks only for a method, body or GraphQL mutation that can write, `git reset`
       only for `--hard`, `--merge` or `--keep` (past global options such as `-C`), and `rm` only
@@ -669,8 +673,8 @@ A few things can't be symlinked and must be done by hand on a new machine. They 
    [Machine-private config](#️-machine-private-config-the-second-repo) below.
 5. **Connect Slack and Gmail in claude.ai.** Claude Code picks up the claude.ai connectors of the
    signed-in account, so they are set up there and not in this repo. `claude/settings.json` denies
-   every connector tool that speaks in your name (Slack messages, drafts, reactions and canvases,
-   Gmail sends, replies and forwards), and leaves reading them allowed. The deny names the
+   every connector tool that speaks in your name (Slack messages, drafts, reactions, canvases,
+   lists and their comments, new channels and file uploads, Gmail sends, replies and forwards), and leaves reading them allowed. The deny names the
    connector's tools, `mcp__claude_ai_<Service>__…`: a Slack plugin would expose the same actions
    under other names, which this list does not cover.
 6. **Add the Context7 MCP server.** `claude/rules/context7.md` instructs Claude to fetch library docs

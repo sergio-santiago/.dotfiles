@@ -77,6 +77,7 @@ This is deliberately a lookup and not an instruction to re-read the README.
 | `scripts/private-files.sh` | README *Machine-private config*, which lists what is in scope and what it is worth |
 | the `gh repo create` hint printed by `private-sync.sh init` | the same command in the README's *Creating the remote is a manual step*. The README's copy carries the repo description, the script's is the short form, and they have to stay compatible |
 | the README or `.gitignore` heredocs inside `private-sync.sh init` | the live copies in `~/.dotfiles-private`. `init` only writes them when the repo does not exist yet, so an existing clone keeps the old text: regenerate into a temp dir with `DOTFILES_PRIVATE=/tmp/x private-sync.sh init`, copy the file across, and commit it there too |
+| `.claude/settings.json` or a `Makefile` target that changes the machine | the `ask` list in `.claude/settings.json`, the README *Claude Code* bullet, and `test-claude-settings.sh` |
 | `claude/settings.json` hooks | README *Claude Code* bullets, and `test-claude-settings.sh` |
 | `claude/statusline.sh` | the script's own header (layout diagram, inputs, dependencies), the README *Claude Code* bullet, and `test-statusline.sh` if `LANG_MARKERS`, the box layout or the context bar's window or zones changed. `COLOR_` lines are quoted in `docs/COLORS.md` and checked by `make colors-check` |
 | `claude/rules/` or `claude/CLAUDE.md` | the README *Claude Code* bullet and the Context7 manual step |
@@ -121,3 +122,7 @@ machine, not as a verdict on the change.
   stops at a local repo, because publishing a host list cannot be undone
 - rewrite git history, or force-push anything
 - touch `~/.ssh` keys, the 1Password agent, or the global git config
+
+`.claude/settings.json` turns the `make` targets behind the first two into a permission
+prompt, in this repo only, since the global settings allow every `make`. A new target
+that installs, links or writes to the private repo goes into that list too.

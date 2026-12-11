@@ -71,3 +71,33 @@ assert_eq "" "${UNRESOLVED% }"
 it "the Bash guard hook runs on Bash calls"
 assert_eq "~/.claude/hooks/bash-guard.py" \
   "$(jq -r '.hooks.PreToolUse[]? | select(.matcher == "Bash") | .hooks[].command' "$SETTINGS")"
+
+# ── This repo's own settings make the risky make targets ask ────────────────
+# The global settings allow every `make`, which is right for other projects and
+# wrong for the targets CLAUDE.md says never to run without asking. The repo's
+# .claude/settings.json turns those into a prompt. Rules are `make X *`, with a
+# space, so `make link` asks while the read-only `make link-dry` does not.
+PROJECT="$DOTFILES/.claude/settings.json"
+
+it "the repo's .claude/settings.json is tracked and valid JSON"
+if git -C "$DOTFILES" ls-files --error-unmatch .claude/settings.json >/dev/null 2>&1 &&
+  jq empty "$PROJECT" 2>/dev/null; then _ok; else _bad "missing, untracked or not JSON"; fi
+
+ASKED="$(jq -r '.permissions.ask[]?' "$PROJECT" 2>/dev/null | sed -nE 's/^Bash\(make ([a-z-]+) \*\)$/\1/p' | sort)"
+NOT_ASKED=""
+for target in install brew link default-shell brew-maintenance private-init private-push private-pull memory-snapshot; do
+  grep -qx -- "$target" <<<"$ASKED" || NOT_ASKED+="$target "
+done
+it "every make target that installs, links or touches the private repo asks here"
+assert_eq "" "${NOT_ASKED% }"
+
+MAKE_TARGETS="$(sed -nE 's/^([a-zA-Z0-9_-]+):.*/\1/p' "$DOTFILES/Makefile" | sort -u)"
+UNKNOWN="$(comm -23 <(printf '%s\n' "$ASKED") <(printf '%s\n' "$MAKE_TARGETS") | tr '\n' ' ')"
+it "every make target the repo asks about exists, so a rename does not leave a dead rule"
+assert_eq "" "${UNKNOWN% }"
+
+it "the rules end in a spaced wildcard, so make link-dry stays free"
+assert_eq "" "$(jq -r '.permissions.ask[]?' "$PROJECT" | grep -E '^Bash\(make ' | grep -vE ' \*\)$')"
+
+it "the global settings ask before git branch -D, which drops unmerged commits"
+assert_contains "$(jq -r '.permissions.ask[]' "$SETTINGS")" "Bash(git branch -D *)"

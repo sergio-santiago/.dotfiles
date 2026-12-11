@@ -40,8 +40,15 @@ __pycache__/
 *.sublime-*
 *.iml
 
-# Claude Code local settings (repo-specific)
-.claude/
+# Claude Code local settings (repo-specific)...
+# git/ignore (the global gitignore) excludes .claude/ as a directory, and git never
+# looks inside an excluded directory, so the directory is re-included first and
+# then everything in it but one file is ignored again.
+!.claude/
+.claude/*
+# ...except the shared one: it makes the make targets CLAUDE.md says never to run
+# without asking actually ask, in this repo only. The global make:* allow stays.
+!.claude/settings.json
 
 # ...but this repo's own CLAUDE.md is tracked on purpose. A rule in git/ignore (the
 # global gitignore) excludes CLAUDE.md from every repo, which is the right default
