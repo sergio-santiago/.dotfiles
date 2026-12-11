@@ -88,6 +88,9 @@ trap 'rm -rf "$WORK"' EXIT
 STEPS=()
 FAILED=0 WARNINGS=0
 N_FORMULAE=0 N_CASKS=0 N_GREEDY=0
+# Set only once the outdated list has been read and parsed. Without it a failed
+# `brew outdated`, an empty answer or a missing jq all read as "0 outdated".
+OUTDATED_KNOWN=0
 GREEDY_LINES=()
 
 # kind is one of:
@@ -124,13 +127,16 @@ have_jq() { command -v jq >/dev/null 2>&1; }
 # ── Offline inventory ───────────────────────────────────────────────────────
 # With auto-update off, `brew outdated` compares the Cellar against the
 # already-cached API index: no network, and it writes nothing (verified by
-# hashing every mtime under brew's api cache before and after).
+# hashing every mtime under brew's api cache before and after). On a machine with
+# no cached index yet, brew fetches and caches one first.
 read_outdated() {
   have_jq || return 0
   brew_offline outdated --json >"$WORK/outdated.json" 2>/dev/null || return 0
-  N_FORMULAE=$(jq -r '.formulae | length' "$WORK/outdated.json" 2>/dev/null || echo 0)
-  N_CASKS=$(jq -r '.casks | length' "$WORK/outdated.json" 2>/dev/null || echo 0)
-  N_FORMULAE=${N_FORMULAE:-0}; N_CASKS=${N_CASKS:-0}
+  local f c
+  f=$(jq -r '.formulae | length' "$WORK/outdated.json" 2>/dev/null) || return 0
+  c=$(jq -r '.casks | length' "$WORK/outdated.json" 2>/dev/null) || return 0
+  [[ "$f" =~ ^[0-9]+$ && "$c" =~ ^[0-9]+$ ]] || return 0
+  N_FORMULAE=$f; N_CASKS=$c; OUTDATED_KNOWN=1
 }
 
 # Casks with `auto_updates: true`. Listed, never upgraded: brew's receipt records
@@ -229,6 +235,11 @@ do_check() {
   if [[ -f "$fetch" ]]; then
     age=$(( ( $(date +%s) - $(stat -f %m "$fetch") ) / 86400 ))
     record index ok 0 "refreshed $age day(s) ago"
+  fi
+  if ((!OUTDATED_KNOWN)); then
+    record formulae warn 0 "could not read the outdated list"
+    record casks warn 0 "could not read the outdated list"
+    return 0
   fi
   if ((N_FORMULAE > 0)); then
     record formulae warn 0 "$N_FORMULAE outdated"
@@ -356,7 +367,8 @@ print_summary
 mkdir -p "$(dirname "$STAMP")"
 printf '%s status=%d actions=%d failed=%d warnings=%d formulae=%s casks=%s greedy=%d\n' \
   "$(date +%s)" "$(( FAILED > 0 ? 1 : 0 ))" "$ACTIONS_OK" "$FAILED" \
-  "$WARNINGS" "$N_FORMULAE" "$N_CASKS" "$N_GREEDY" >"$STAMP"
+  "$WARNINGS" "$( ((OUTDATED_KNOWN)) && echo "$N_FORMULAE" || echo unknown)" \
+  "$( ((OUTDATED_KNOWN)) && echo "$N_CASKS" || echo unknown)" "$N_GREEDY" >"$STAMP"
 ((QUIET)) || printf "  %srecorded in %s%s\n" "$DIM" "${STAMP/#$HOME/~}" "$RESET"
 
 [[ "$FAILED" -eq 0 ]] || exit 1

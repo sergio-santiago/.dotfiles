@@ -258,6 +258,27 @@ assert_contains "$(cat "$BREW_MAINTENANCE_STAMP")" "formulae=2"
 it "the stamp records how many casks are still outdated"
 assert_contains "$(cat "$BREW_MAINTENANCE_STAMP")" "casks=1"
 
+# ── An unreadable outdated list is never "0 outdated" ───────────────────────
+# A failed `brew outdated`, an empty answer or garbage all leave the counts
+# unknown. Reporting them as zero would say there is nothing to do when nobody
+# looked.
+for bad in '' 'not json'; do
+  setup
+  export FAKE_OUTDATED_JSON="$bad"
+  bm_run --check
+  it "--check with an outdated answer of '${bad:-empty}' says it could not read it"
+  assert_contains "$OUT" "could not read the outdated list"
+
+  it "and does not call it 0 outdated"
+  assert_not_contains "$OUT" "0 outdated"
+done
+
+setup
+export FAKE_OUTDATED_JSON=''
+bm_run
+it "a real run with an unreadable outdated list stamps the counts as unknown"
+assert_contains "$(cat "$BREW_MAINTENANCE_STAMP")" "formulae=unknown casks=unknown"
+
 # ── --check changes nothing ─────────────────────────────────────────────────
 setup
 export FAKE_OUTDATED_JSON='{"formulae":[{"name":"jq"}],"casks":[]}'
