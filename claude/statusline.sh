@@ -6,7 +6,7 @@
 #   Generates a responsive 2-column boxed statusline showing:
 #     Left column:  project icon + folder, git branch+status,
 #                   diff stats (+added / -deleted)
-#     Right column: AI model + spoken-reply indicator, context bar + zone tag,
+#     Right column: AI model, context bar + zone tag,
 #                   usage bar + reset time
 #
 #   Column widths auto-fit the longest cell on each side (responsive layout).

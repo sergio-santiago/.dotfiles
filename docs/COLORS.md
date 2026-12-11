@@ -16,7 +16,7 @@ Primary colors are used across all tools:
 | **Yellow** | `#FFEC99` | `255, 236, 153` | Git status, TODOs                  |
 | **Green**  | `#44F373` | `68, 243, 115`  | Success, directories, added items  |
 | **Cyan**   | `#7FFFD4` | `127, 255, 212` | System context, Docker             |
-| **Blue**   | `#68D5FF` | `104, 213, 255` | Functions, strings, identifiers    |
+| **Blue**   | `#68D5FF` | `104, 213, 255` | Functions, constants, identifiers  |
 | **Purple** | `#C6A7FF` | `198, 167, 255` | Types, selection, time             |
 | **Pink**   | `#FF6CD4` | `255, 108, 212` | Operators, symbols                 |
 
@@ -25,7 +25,7 @@ Additional colors for specialized syntax highlighting:
 
 | Color                 | Hex       | RGB             | Usage                               |
 |-----------------------|-----------|-----------------|-------------------------------------|
-| **Deep Blue**         | `#0066FF` | `0, 102, 255`   | String literals, constants, hyperlinks |
+| **Deep Blue**         | `#0066FF` | `0, 102, 255`   | String literals, hyperlinks         |
 | **Sky**               | `#90E8FF` | `144, 232, 255` | Variables, escapes, underlined text |
 | **Mauve**             | `#CCA5FF` | `204, 165, 255` | Classes, tags, statements, commands |
 | **Teal**              | `#4AF0D1` | `74, 240, 209`  | Preprocessor, decorators, cwd       |
@@ -80,7 +80,7 @@ Color set in RGB format with gradient bar. Config: `claude/statusline.sh`
 
 ```bash
 readonly COLOR_BLUE=$'\033[38;2;104;213;255m'     # Folder name
-readonly COLOR_CYAN=$'\033[38;2;127;255;212m'     # Fresh context zone
+readonly COLOR_CYAN=$'\033[38;2;127;255;212m'     # Fresh context zone (matches starship docker)
 readonly COLOR_YELLOW=$'\033[38;2;255;236;153m'   # Git branch (normal)
 readonly COLOR_ORANGE=$'\033[38;2;255;184;108m'   # Git special states
 readonly COLOR_GREEN=$'\033[38;2;68;243;115m'     # Added lines / fallback model
@@ -264,7 +264,8 @@ number worth trusting, and `make colors-check` is what keeps it honest.
 - **Selection** → Purple `#C6A7FF` background: micro, fish, iTerm2
 - **UI backgrounds** → UI Dark `#24273A`: bat and micro
 
-Three places diverge on purpose, and are documented above where they occur: fish paints
-operators soft green `#5EFC94` rather than pink, FZF's selected background is a plain
-grey `59` rather than purple, and the statusline carries two Dracula values and three
-greys of its own.
+A few places diverge on purpose, and are documented above where they occur: fish paints
+operators soft green `#5EFC94` rather than pink, strings orange `#FFB86C` rather than
+deep blue and comments flamingo `#FF8FA1`, FZF's selected background is a plain grey
+`59` rather than purple, and the statusline carries two Dracula values and three greys
+of its own.

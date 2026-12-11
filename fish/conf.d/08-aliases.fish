@@ -56,7 +56,7 @@ end
 # 📄 File viewing (bat)
 # ──────────────────────────────────────────────────────────────────────────────
 if type -q bat
-    function _view --wraps bat --description 'bat viewer with terminal width wrap'
+    function __view --wraps bat --description 'bat viewer with terminal width wrap'
         # The width is tested rather than chained off `set`, which always succeeds:
         # `set -l cols $COLUMNS; or set -l cols 120` never reached the fallback, so an
         # unset COLUMNS handed bat a bare `--terminal-width=` instead of a number.
@@ -64,8 +64,8 @@ if type -q bat
         test -n "$cols"; or set cols 120
         command bat --paging=never --style=plain --wrap=auto --terminal-width=$cols --tabs=4 $argv
     end
-    alias view="_view"
-    alias v="_view"
+    alias view="__view"
+    alias v="__view"
 end
 
 # ──────────────────────────────────────────────────────────────────────────────

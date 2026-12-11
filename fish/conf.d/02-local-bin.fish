@@ -39,7 +39,8 @@ fish_add_path -gp "$HOME/.local/bin"
 # dropped there is one `git add .` away from being published. This directory is a
 # real directory outside it, and it is where a function goes when its name, its path
 # or its description would say more about the machine than a public repo should.
-# Backed up through scripts/private-files.sh, not by being in version control here.
+# Not backed up as a directory: scripts/private-files.sh lists files, never a
+# directory, so each function is backed up only once it is added there by name.
 if test -d "$HOME/.config/fish/functions-private"
     set -gp fish_function_path "$HOME/.config/fish/functions-private"
 end

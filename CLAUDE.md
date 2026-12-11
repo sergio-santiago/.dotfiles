@@ -19,7 +19,15 @@ in it.
 there, and `git status` shows it as untracked rather than as a problem. Writing to
 `~/.config/...` is not the same as writing outside the repo. Private fish functions go in
 `~/.config/fish/functions-private/`, a real directory added to `$fish_function_path` by
-`02-local-bin.fish` and backed up through `scripts/private-files.sh`.
+`02-local-bin.fish`. It is not backed up as a directory: `scripts/private-files.sh` lists
+files, so a function there is backed up only once it is added to that map by name.
+
+The same holds for every path `scripts/links.sh` links into the repo, not only that one.
+Whole directories: `~/.claude/rules`, `~/.claude/hooks`, `~/.config/fish/conf.d`,
+`~/.config/fish/functions` and `~/.config/bat/themes`. Single files that tools write to:
+`~/.claude/CLAUDE.md`, `~/.claude/settings.json` and `~/.config/git/config`. There is no
+`~/.gitconfig`, so `git config --global` and `gh auth setup-git` write into the repo's
+`git/config`. Person-private Claude content goes in `~/.claude/skills`, which is not linked.
 
 ## Documentation drift is this repo's recurring defect
 

@@ -9,7 +9,7 @@ This repository contains my personal macOS development environment configuration
     - Custom functions: `fish_greeting`, `fish_user_key_bindings`, `brew_nudge`, `claude_settings_nudge`, `claude-settings-fix`.
     - Compact welcome banner with rainbow effect (`lolcat`) and fixed seed for consistent colors.
 - 🧾 **Aliases**
-    - Well-structured and documented with practical usage examples, autoloaded from `conf.d/08-aliases.fish`.
+    - Well-structured and documented with practical usage examples, defined in `conf.d/08-aliases.fish`.
     - Includes smart aliases for modern tools: `l`/`ll` (eza), `v` (bat), `tree` (eza --tree), `c`/`c-yolo` (claude), plus `z`/`zi` from `07-zoxide.fish`...
 - 🎯 **FZF (Fuzzy Finder)**
     - Comprehensive configuration with `fd` integration for fast file/directory search.
@@ -106,7 +106,6 @@ This repository contains my personal macOS development environment configuration
     - [🧠 Git identity resolution](#git-identity-resolution)
 - [🔧 Setup & Usage Guide](#-setup--usage-guide-restore-on-a-new-machine)
     - [⚡ Quick start](#-quick-start)
-    - [🧬 Clone repository](#-clone-repository)
     - [📦 Install dependencies with Brewfile](#-install-dependencies-with-brewfile)
     - [🍺 Homebrew maintenance](#-homebrew-maintenance)
     - [🔗 Symlink configs](#-symlink-configs)
@@ -135,20 +134,20 @@ flowchart LR
     subgraph repo["📦 ~/.dotfiles"]
         fish["fish/"]
         starship["starship/starship.toml"]
-        gitc["git/config · allowed_signers"]
+        gitc["git/config · ignore · allowed_signers"]
         ssh["ssh/config"]
         micro["micro/"]
         bat["bat/themes"]
         claude["claude/"]
         misc["gh"]
-        scripts["scripts/<br/>install · links · doctor · lint<br/>colors-check · private-sync · tests · bin/"]
+        scripts["scripts/<br/>install · links · doctor · lint<br/>colors-check · private-sync · private-files<br/>backup-check · tests · bin/"]
         docs["docs/<br/>COLORS.md · NEW-MACHINE.md"]
         iterm["iterm/<br/>com.googlecode.iterm2.plist"]
     end
     subgraph home["🏠 $HOME"]
         cfgfish["~/.config/fish/"]
         cfgstar["~/.config/starship.toml"]
-        cfggit["~/.config/git/{config,allowed_signers}"]
+        cfggit["~/.config/git/{config,ignore,allowed_signers}"]
         sshcfg["~/.ssh/config"]
         cfgmisc["~/.config/{micro,bat,gh}/"]
         dotclaude["~/.claude/"]
@@ -169,7 +168,7 @@ flowchart LR
 `scripts/` and `docs/` hold tooling and reference rather than configuration, so nothing in them is
 linked except the commands under `bin/`, `brew-maintenance` and `slack-clip` (copies a markdown
 message to the clipboard so it pastes into Slack with its formatting), which need to be on your
-`PATH`: `install.sh` and `doctor.sh` run behind `make link` and `make doctor`, `colors-check.sh` behind `make colors-check`, `lint.sh` behind `make lint`, `tests/` behind `make test`, and
+`PATH`: `install.sh` and `doctor.sh` run behind `make link` and `make doctor`, `colors-check.sh` behind `make colors-check`, `lint.sh` behind `make lint`, `backup-check.sh` behind `make backup-check` and `make memory-snapshot`, `tests/` behind `make test`, and
 `docs/COLORS.md` is the source of truth for the palette. `links.sh` holds the symlink map itself,
 sourced by `install.sh`, `doctor.sh` and the test suite, so what gets created, what gets verified and
 what the README documents cannot drift apart. `private-files.sh` is the same idea for the private
@@ -182,8 +181,8 @@ because documentation going stale is this repo's most repeated defect, and a gen
 "review the docs" proved too vague to act on.
 
 `iterm/` is the one directory of real configuration that is not symlinked either: iTerm2 owns its
-plist and rewrites it on quit, so it is pointed at this folder through **Load preferences from a
-custom folder** instead. See [iTerm2 Configuration](#-iterm2-configuration-theme-colors--profiles).
+plist and rewrites it on quit, so it is pointed at this folder through **Load settings from a
+custom folder or URL** instead. See [iTerm2 Configuration](#-iterm2-configuration-theme-colors--profiles).
 
 There is also a **second repo**, and it is worth knowing about before reading any further. This one
 is public, so the files that name real machines are not here and never can be: they live in a
@@ -195,7 +194,8 @@ explanation in [Machine-private config](#️-machine-private-config-the-second-r
 ```
 ~/.dotfiles           public    configs, scripts, docs        → symlinked into $HOME
 ~/.dotfiles-private   PRIVATE   ssh/config.private            → copied to and from $HOME
-                                git/config.private, identity     by make private-push / pull
+                                git/config.private,              by make private-push / pull
+                                git/identity-work
                                 git/allowed_signers-work
                                 finicky/finicky.ts, manual-duplex/config
                                 claude-memory/                → written by make memory-snapshot
@@ -219,7 +219,7 @@ case is handed a throwaway one.
 | `test-claude-settings.sh` | That `claude/settings.json` carries no `autoMode.environment`, which `/auto-mode-setup` fills with a description of a possibly private repo |
 | `test-claude-settings-fix.sh` | That `claude-settings-fix` starts nothing while the link is intact, starts Claude in the repo when it is broken, and that the prompt carries the key diff (and no false diff for a copy that only changed format) |
 | `test-claude-settings-nudge.sh` | That the greeting's settings reminder stays quiet while the link is intact or there is no `settings.json`, speaks in one line when it is broken, keeps its pink rule and 🔗, and stays under 5 ms per call |
-| `test-statusline.sh` | The status line's project icon (the marker table's precedence, the one-level-down pass for frameworks and languages, and that a bare `Makefile` picks nothing), that the box's rows line up, and that empty usage fields stay empty |
+| `test-statusline.sh` | The status line's project icon (the marker table's precedence, the one-level-down pass for frameworks and languages, and that a bare `Makefile` picks nothing), that the box's rows line up, that empty usage fields stay empty, and where the context bar's zones start against the model's whole window |
 | `test-colors-check.sh` | That `colors-check.sh` exits 1 on a drifted Starship colour, a stale colour count or an unreadable core table |
 | `test-backup-check.sh` | That `make backup-check` exits 1 on every way work can still be only on the disk, one at a time against a baseline that passes, and that a `launchd` agent only warns |
 | `test-fzf-widgets.sh` | That fzf's Ctrl+R runs with the repo theme. `fzf --fish` hands `$fish_color_comment` back to fish as code, so a `#` in it turns the rest of the line into a comment |
@@ -243,12 +243,14 @@ screen reports line numbers without ever printing the secret it matched.
 
 `test-git-identity.sh` guards a mistake that never announces itself. Which address a commit is
 authored with is decided by `git/config`, and an `includeIf` pointing at a path that is not there
-does not fail: it applies nothing and the default takes over. The commit is written, signed and
-pushed, and the only symptom appears much later, when GitHub stops matching that address to the
-account and the contributions quietly vanish. So the test asserts that every include resolves, that
-no identity file is orphaned, that the README's table and the config agree address by address, that
-no tracked file carries an address other than the personal one, and
-that the default is the personal one rather than a work one.
+does not fail: it applies nothing, so that directory is left with no address. With
+`user.useConfigOnly` git then refuses to commit, and without it git would invent an address from the
+login and the hostname, write the commit, sign it and push it. The only symptom of that appears much
+later, when GitHub does not match the address to the account and the contributions quietly vanish.
+So the test asserts that every include resolves, that no identity file is orphaned, that the
+README's table and the config agree address by address, that no tracked file carries an address
+other than the personal one, that `git/config` sets no default address and does set
+`useConfigOnly`, and that `git/allowed_signers` trusts only the signing key, for the personal address.
 
 `make doctor` is the complement. It checks the machine, while `make test` checks the scripts.
 
@@ -362,14 +364,6 @@ for you. The sections below explain each piece in detail.
 > The installer is **idempotent** and **non-destructive**: re-running it is safe, and any existing
 > file it would overwrite is first moved to `~/.dotfiles-backup/<timestamp>/`. `make link-dry`
 > prints the same run without performing any of it, so you can read the plan first.
-
----
-
-### 🧬 Clone repository
-
-```bash
-git clone git@github.com:sergio-santiago/.dotfiles.git ~/.dotfiles
-```
 
 ---
 
@@ -520,7 +514,7 @@ It wires the repo into `$HOME` like this:
 | `ssh/config` | `~/.ssh/config` |
 | `fish/{conf.d,functions,config.fish}` | `~/.config/fish/…` |
 | `starship/starship.toml` | `~/.config/starship.toml` |
-| `git/{config,ignore}` | `~/.config/git/…` |
+| `git/{config,ignore,allowed_signers}` | `~/.config/git/…` |
 | `micro/{settings.json,colorschemes/…}` | `~/.config/micro/…` |
 | `bat/themes` | `~/.config/bat/themes` |
 | `gh/config.yml` | `~/.config/gh/config.yml` |
@@ -636,7 +630,7 @@ day a work address is removed from it, every commit authored with it stops count
 contribution. A personal default fails the other way, with gmail on work commits in any work
 repository cloned outside its directory. Refusing turns both into an error at commit time.
 
-The overrides are pulled in via `includeIf "gitdir:…"` using absolute paths, so they work without
+The overrides are pulled in via `includeIf "gitdir:…"` using paths rooted at `~`, which git expands itself, so they work without
 being symlinked. To use them, just clone repos under the matching directory, and check with:
 
 ```bash
@@ -665,8 +659,10 @@ A few things can't be symlinked and must be done by hand on a new machine. They 
    default browser and route some links to specific Chrome profiles, so link routing does nothing
    useful without it. Also outside Homebrew, and the profiles have to be signed in by hand.
 3. **Install iTerm2 and load its preferences**. See [iTerm2 Configuration](#-iterm2-configuration-theme-colors--profiles) below.
-4. **Create your private SSH hosts** in `~/.ssh/config.private` (the installer creates an empty
-   `0600` file for you). See [SSH Configuration](#-ssh-configuration-publicprivate-split) below.
+4. **Restore or create your private SSH hosts.** On a restore, `make private-pull` brings back
+   `~/.ssh/config.private`. On a first machine, write them there yourself (the installer creates an
+   empty `0600` file). See [SSH Configuration](#-ssh-configuration-publicprivate-split) and
+   [Machine-private config](#️-machine-private-config-the-second-repo) below.
 5. **Connect Slack and Gmail in claude.ai.** Claude Code picks up the claude.ai connectors of the
    signed-in account, so they are set up there and not in this repo. `claude/settings.json` denies
    every connector tool that speaks in your name (Slack messages, drafts, reactions and canvases,
@@ -684,7 +680,7 @@ A few things can't be symlinked and must be done by hand on a new machine. They 
 
 The Fish shell configuration is fully modular and follows a numbered loading order:
 
-#### conf.d/ files (autoloaded in order):
+#### conf.d/ files (sourced in order):
 - `00-xdg_redirects.fish`: XDG base directories
 - `01-homebrew.fish`: Homebrew environment
 - `02-local-bin.fish`: Local user binaries PATH, sourced after Homebrew so it outranks it, plus
@@ -790,7 +786,8 @@ you a change that the next `private-push` silently overwrites.
 #### No, it does not sync by itself
 
 Deliberately. There is **no git hook, no daemon, no scheduled job and no CI step** that copies
-these files, and `make private-push` is the only thing that ever writes to the private repo.
+these files, and `make private-push` is the only thing that ever commits to the private repo or
+pushes it. (`make memory-snapshot` writes `claude-memory/` into it, and leaves the commit to the next push.)
 
 A pre-push hook was the obvious way to automate it and it is the wrong shape here. It would read
 `~/.ssh` and commit on every push to *this* repo, so a routine documentation change would quietly
@@ -831,8 +828,9 @@ decision.
 | `~/.config/finicky/finicky.ts` | Link routing rules, naming the work Chrome profiles | **No.** Same reason |
 | `~/.config/manual-duplex/config` | The printer queue (part of its MAC), the calibrated pass order and a hand-written flip message | **No.** Machine-specific, restored before reinstalling the tool |
 
-Beside the map, `make memory-snapshot` writes `claude-memory/`: the Claude Code memory of the repos in
-that list, which lives in `~/.claude/projects/` outside every repo. It is a separate command rather
+Beside the map, `make memory-snapshot` writes `claude-memory/`: the Claude Code memory of the repos
+`make backup-check` watches (this repo, the private one, and any named in
+`~/.config/backup-check/repos`), which lives in `~/.claude/projects/` outside every repo. It is a separate command rather
 than a line in the map because it copies folders, and it is not screened, since memory notes are
 not where credentials go. `make backup-check` fails while the snapshot is out of date.
 
@@ -892,7 +890,7 @@ the remote is what publishes the host list, and it is the one step here that can
 
 ```bash
 gh repo create dotfiles-private --private --source ~/.dotfiles-private --remote origin \
-  --description "🔐 🗝️ The private half of my .dotfiles: SSH hosts, AWS profiles… and nothing that grants access"
+  --description "🔐 🗝️ The private half of my .dotfiles: SSH hosts, work git identity, Finicky rules… and nothing that grants access"
 gh repo view dotfiles-private --json isPrivate   # confirm before pushing
 make private-push
 ```
@@ -938,3 +936,7 @@ preferences are exported and tracked here:
    is meant to stay, and never before the restart below: at that point iTerm still holds its
    factory settings and would write them over the tracked file
 5. Quit iTerm2 (⌘Q) and reopen it to load the tracked settings
+
+The tracked Default profile sets **Semantic History** so that ⌘+click on a `path:line` opens it in
+OpenIDEA, through `/Applications/OpenIDEA.app/Contents/Resources/bin/openidea`. Without OpenIDEA
+installed there, change it in **Settings > Profiles > Advanced > Semantic History**.

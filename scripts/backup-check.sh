@@ -20,7 +20,8 @@
 #
 #   Which repos: ~/.dotfiles, the private repo, and whatever the private list at
 #   ~/.config/backup-check/repos names, one path or glob per line, `~` allowed.
-#   The list is private because the paths themselves say what you work on.
+#   The list is private because the paths themselves say what you work on. It is
+#   not in the private map (scripts/private-files.sh), so nothing backs it up.
 #
 #   Commits "on no remote" are read from the last fetch, so nothing here touches
 #   the network. A branch deleted on the remote after the last fetch still counts

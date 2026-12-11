@@ -44,8 +44,8 @@
 	path = ~/.config/git/config.private
 
 # The personal address, for the places that are personal. The last two are
-# personal and public and live outside ~/Projects, so they need a rule of their
-# own. Any other directory gets no address and git refuses to commit there.
+# personal repos that live outside ~/Projects (one public, one private), so they
+# need a rule of their own. Any other directory gets no address and git refuses to commit there.
 [includeIf "gitdir:~/Projects/personal/"]
 	path = ~/.dotfiles/git/config-personal
 

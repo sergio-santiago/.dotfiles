@@ -1,5 +1,6 @@
 # ~/.config/fish/functions/fish_greeting.fish
-# Compact welcome banner with rainbow colors via lolcat.
+# Compact welcome banner with rainbow colors via lolcat, followed by the passive
+# reminders (brew_nudge, claude_settings_nudge).
 
 function fish_greeting
     set banner "
@@ -15,8 +16,8 @@ function fish_greeting
         set_color normal
     end
 
-    # Passive suggestion, printed only when maintenance is overdue. Autoloaded and
-    # two file reads deep, so it adds 0.24 ms to a ~215 ms login shell.
+    # Passive suggestion, printed only when maintenance is overdue. What it costs a
+    # login shell is measured, not guaranteed: see the brew_nudge.fish header.
     brew_nudge
 
     # Same kind of reminder, printed only when ~/.claude/settings.json has stopped

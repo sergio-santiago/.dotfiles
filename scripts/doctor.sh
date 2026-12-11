@@ -221,7 +221,7 @@ head "🔐 Private config sync (optional)"
 PRIVATE_REPO="${DOTFILES_PRIVATE:-$HOME/.dotfiles-private}"
 
 if [[ ! -d "$PRIVATE_REPO/.git" ]]; then
-  warn "private config is not synced anywhere. Run 'make private-init' (optional feature)"
+  warn "private config is not synced anywhere. Clone the private repo if it exists (docs/NEW-MACHINE.md step 3), otherwise 'make private-init' (optional feature)"
 else
   # shellcheck source=./private-files.sh
   source "$DOTFILES/scripts/private-files.sh"

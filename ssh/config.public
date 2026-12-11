@@ -1,13 +1,14 @@
 # Public SSH config: safe to version in git
-# This file is included from ~/.ssh/config (via symlink)
+# Included by path from ssh/config, which ~/.ssh/config symlinks to
 
 # Route all SSH connections through 1Password's agent
-# Should be enabled 1Password Settings: Developer → Enable "Use the SSH Agent"
+# Requires 1Password → Settings → Developer → "Use the SSH Agent"
 Host *
   IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 
 # Add public or non-sensitive hosts below if needed.
-# For private or company-specific hosts, use ~/.ssh/config.private (excluded from git).
+# For private or company-specific hosts, use ~/.ssh/config.private (outside this repo,
+# backed up to the private repo by make private-push).
 
 # Example:
 # Host your-alias

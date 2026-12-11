@@ -6,9 +6,11 @@
 #   Runs every scripts/tests/test-*.sh file and reports one summary. Plain bash,
 #   no framework and no extra formula to install, matching the rest of the repo.
 #
-#   Each test file sources this runner's helpers, so it gets `it`, `assert_eq`,
-#   `assert_contains` and a scratch directory that is removed on exit. Tests never
-#   touch the real Homebrew: they run against a fake `brew` on a temporary PATH.
+#   The runner sources every test file into its own shell, one after another, so
+#   each file sees `it`, the assert_* helpers and $SCRATCH (a scratch directory
+#   removed on exit), and anything a file exports stays set for the files after
+#   it. Tests never touch the real Homebrew: they run against a fake `brew` on a
+#   temporary PATH.
 #
 # Usage:
 #   ./scripts/tests/run.sh   |   make test

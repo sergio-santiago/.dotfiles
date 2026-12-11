@@ -87,7 +87,7 @@ are in the `Brewfile` instead and arrived with `make install`.
 |-----|-------|
 | Slack | App Store |
 | Linear | [linear.app](https://linear.app/) |
-| OpenIDEA | [openidea.sh](https://openidea.sh/), only when a job needs it. Updates itself |
+| OpenIDEA | [openidea.sh](https://openidea.sh/), only when a job needs it. Updates itself. The tracked iTerm profile opens ⌘+clicked `path:line` in it |
 
 Chrome's web apps (YouTube Music, Calendar, Meet) come back on their own once Chrome sync is on.
 
@@ -98,6 +98,7 @@ nothing to export. Reinstall these from the Raycast Store: **Brew**, **Clean Key
 ## 5. Claude Code, the parts outside this repo
 
 ```bash
+gh auth login        # gh itself (PRs, issues, API), and the HTTPS credential helper git/config uses
 claude mcp add --scope user --transport http context7 https://mcp.context7.com/mcp
 ```
 

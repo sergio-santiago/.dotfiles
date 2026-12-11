@@ -147,7 +147,7 @@ dest_of() { printf '%s' "$PRIVATE_REPO/${1#*|}"; }
 require_repo() {
   if [[ ! -d "$PRIVATE_REPO/.git" ]]; then
     bad "no private repo at $(tilde "$PRIVATE_REPO")"
-    info "create it with 'make private-init'"
+    info "clone it if it already exists (docs/NEW-MACHINE.md step 3), otherwise 'make private-init'"
     exit 1
   fi
 }
@@ -208,7 +208,9 @@ The private half of [`.dotfiles`](https://github.com/sergio-santiago/.dotfiles).
 
 Nothing here is a credential. It is configuration that names real machines,
 employers or personal projects: SSH host aliases, which are a target list rather
-than a way in, plus work git identities, link routing rules and printer settings. The keys and tokens that actually grant access live in
+than a way in, plus work git identities, link routing rules and printer settings,
+and in `claude-memory/` a snapshot of the Claude Code memory written by
+`make memory-snapshot`. The keys and tokens that actually grant access live in
 1Password and are synced by nothing.
 
 ## These files are copies, do not edit them here
@@ -245,12 +247,13 @@ bit, so the modes stored here read as 644 and mean nothing.
 ## What gets synced, and the screen
 
 `~/.dotfiles/scripts/private-files.sh` decides, as an explicit list of files and
-never a directory: `~/.aws/config` is safe to sync and `~/.aws/credentials`,
-which one `aws configure` writes beside it, is not.
+never a directory: `~/.aws/config` would be safe to sync and `~/.aws/credentials`,
+which one `aws configure` writes beside it, would not.
 
-`private-push` screens every file for credential-shaped content first. One hit
-refuses the entire run, including the files that passed, and the report gives
-line numbers without ever printing what it matched.
+`private-push` screens every file of that list for credential-shaped content
+first. The `claude-memory/` snapshot is not screened. One hit refuses the entire
+run, including the files that passed, and the report gives line numbers without
+ever printing what it matched.
 EOF
   ok "wrote README.md and .gitignore"
 
@@ -292,7 +295,7 @@ do_status() {
   info "repo: $(tilde "$PRIVATE_REPO")"
 
   if [[ ! -d "$PRIVATE_REPO/.git" ]]; then
-    warn "not set up. Run 'make private-init'"
+    warn "not set up. Clone it if it already exists (docs/NEW-MACHINE.md step 3), otherwise run 'make private-init'"
     return 0
   fi
 

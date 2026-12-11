@@ -25,7 +25,8 @@
 #                         command, xargs...) or in a quoted $( ) it always asks.
 #                         An rm git can restore is left to the normal rules
 #     allow  every part is a safe form of the above, a filter from
-#            SAFE_FILTERS or a `cd`, with no substitution and no redirect
+#            SAFE_FILTERS (but not `sort -o`) or a `cd`, `pushd` or `popd`,
+#            with no substitution and no redirect
 #            other than to /dev/null or between stdout and stderr.
 #     -      anything else. The normal rules and mode decide.
 #

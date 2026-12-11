@@ -8,7 +8,8 @@
 # override anything. This way round a private host can override any option, and the
 # public `Host *` still supplies everything that host does not set.
 
-# Load private, machine-specific or sensitive config (untracked)
+# Load private, machine-specific or sensitive config (outside this repo, backed up
+# to the private repo by make private-push)
 Include ~/.ssh/config.private
 
 # Load version-controlled public config from .dotfiles repo. Last on purpose: its

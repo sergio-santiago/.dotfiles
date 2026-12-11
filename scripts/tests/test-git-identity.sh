@@ -113,7 +113,7 @@ it "git/config sets useConfigOnly, so an uncovered repo refuses to commit"
 assert_contains "$USER_SECTION" "useConfigOnly = true"
 
 # ── The repositories that live outside ~/Projects are covered explicitly ────
-# These two are personal, public and not under ~/Projects, which is exactly the
+# These two are personal (one public, one private) and not under ~/Projects, which is exactly the
 # gap the old config had.
 UNCOVERED=""
 for repo in '~/.dotfiles/' '~/.dotfiles-private/'; do

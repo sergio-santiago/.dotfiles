@@ -64,16 +64,16 @@ lint: ## Run ShellCheck over every tracked bash script
 private-init: ## Create the local private repo for machine-private config (no remote)
 	@bash "$(DOTFILES)/scripts/private-sync.sh" init
 
-private-status: ## Show what differs between $$HOME and the private repo
+private-status: ## Show what differs between $HOME and the private repo
 	@bash "$(DOTFILES)/scripts/private-sync.sh" status
 
 private-scan: ## Screen the private files for credentials, changing nothing
 	@bash "$(DOTFILES)/scripts/private-sync.sh" scan
 
-private-push: ## Copy private config $$HOME -> private repo, commit and push
+private-push: ## Copy private config $HOME -> private repo, commit and push
 	@bash "$(DOTFILES)/scripts/private-sync.sh" push
 
-private-pull: ## Restore private config from the private repo into $$HOME (backs up first)
+private-pull: ## Restore private config from the private repo into $HOME (backs up first)
 	@bash "$(DOTFILES)/scripts/private-sync.sh" pull
 
 # ── Backup check ────────────────────────────────────────────────────────────
