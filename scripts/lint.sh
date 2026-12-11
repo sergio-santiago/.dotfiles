@@ -30,7 +30,7 @@ while IFS= read -r f; do
   case "$f" in
     *.sh) files+=("$f") ;;
     *.*)  ;;
-    *)    head -n 1 "$DOTFILES/$f" | grep -qE '^#!.*\b(bash|sh)\b' && files+=("$f") ;;
+    *)    grep -qE '^#!.*\b(bash|sh)\b' <<< "$(head -n 1 "$DOTFILES/$f")" && files+=("$f") ;;
   esac
 done < <(git -C "$DOTFILES" ls-files)
 
