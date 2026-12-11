@@ -52,6 +52,7 @@ failing test rather than a thing to remember. These already exist:
 | `test-claude-settings.sh` | every hook and status line command in `claude/settings.json` against a tracked, executable file that `scripts/links.sh` links |
 | `test-slack-clip.sh` | the promises in `slack-clip`'s own header about what Slack needs |
 | `test-git-identity.sh` | the README's git identity table against `git/config` and its `config-*` files, by domain, `git/allowed_signers` against `user.signingkey`, plus no stray address in the public repo |
+| `test-leak-denylist.sh` | every tracked file against the names in the private repo's `leak-denylist`, the guard for the employer rule above. Add a name there, never here |
 | `test-brew-nudge.sh` | the two visual claims the README makes about the reminder: the `▌` rule and its orange/cyan colours |
 | `colors-check.sh` | Starship's declared colours against `docs/COLORS.md`, its total count and every copy of it in the prose, the fish theme's hexes, and the FZF and statusline code `COLORS.md` quotes. `test-colors-check.sh` proves it fails on drift |
 

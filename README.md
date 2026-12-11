@@ -199,6 +199,7 @@ explanation in [Machine-private config](#️-machine-private-config-the-second-r
                                 git/allowed_signers-work
                                 finicky/finicky.ts, manual-duplex/config
                                 claude-memory/                → written by make memory-snapshot
+                                leak-denylist                 → read by make test
 ```
 
 ### Tests
@@ -215,6 +216,7 @@ case is handed a throwaway one.
 | `test-doctor.sh` | That the `REQUIRED` list and the `Brewfile` have not drifted apart |
 | `test-private-sync.sh` | The secret screen, from both sides, that a refused push copies nothing, that an empty local file is never pushed over the repo's copy, and that the README's scope table and layout block name every file in the map |
 | `test-git-identity.sh` | That the public identity map and the README agree, row for row, and that no work address leaks in |
+| `test-leak-denylist.sh` | That no tracked file names anything in `leak-denylist`, a list of company and client names kept in the private repo so that listing them does not publish them. Skipped with a visible note when the private repo is absent |
 | `test-bash-guard.sh` | That the Bash hook lets safe commands through and asks for every write or deletion |
 | `test-claude-settings.sh` | That `claude/settings.json` carries no `autoMode.environment`, which `/auto-mode-setup` fills with a description of a possibly private repo, and that every hook and status line command it names is a tracked, executable file `links.sh` links |
 | `test-claude-settings-fix.sh` | That `claude-settings-fix` starts nothing while the link is intact, starts Claude in the repo when it is broken, and that the prompt carries the key diff (and no false diff for a copy that only changed format) |
