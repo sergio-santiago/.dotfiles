@@ -16,6 +16,9 @@ setup() {
   CASE_DIR="$(mktemp -d "$SCRATCH/case.XXXXXX")"
   export FAKE_LOG="$CASE_DIR/calls.log"
   export BREW_MAINTENANCE_STAMP="$CASE_DIR/stamp/last-run"
+  # No Strait step unless a case asks for one: the real strait-update would go to
+  # the network, and the real /Applications/Strait.app says nothing about a test.
+  export BREW_MAINTENANCE_STRAIT="$CASE_DIR/no-strait-update"
   : >"$FAKE_LOG"
 
   # Defaults describe a healthy machine with nothing to do. Each test overrides
@@ -373,4 +376,40 @@ bm_run
 it "without --quiet the pointer still refers to the output above"
 assert_contains "$OUT" "see the output above"
 
-unset BREW_MAINTENANCE_BREW BREW_MAINTENANCE_STAMP FAKE_LOG
+# ── Strait, the one app no updater keeps current ───────────────────────────
+# A fake strait-update and a fake app stand in for the real ones.
+strait_fake() { # check-output exit-code
+  export STRAIT_UPDATE_APP="$CASE_DIR/Strait.app"
+  mkdir -p "$STRAIT_UPDATE_APP"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "%s"\nexit %s\n' "$1" "$2" >"$BREW_MAINTENANCE_STRAIT"
+  chmod +x "$BREW_MAINTENANCE_STRAIT"
+}
+
+setup
+bm_run
+it "no Strait line when strait-update is not there"
+assert_not_contains "$OUT" "strait"
+
+setup
+strait_fake "  ! Strait 202612111751 installed, 202612200000 available" 0
+bm_run
+it "a newer Strait release is mentioned"
+assert_contains "$OUT" "Strait 202612111751 installed, 202612200000 available"
+it "and it reads as fine, never as a warning"
+assert_contains "$OUT" "✓ strait"
+
+setup
+strait_fake "network down" 1
+bm_run
+it "a failed Strait check is said plainly and changes nothing else"
+assert_contains "$OUT" "could not check for a newer release"
+assert_contains "$OUT" "0 failed"
+
+setup
+strait_fake "  ! Strait 1 installed, 2 available" 0
+rm -rf "$STRAIT_UPDATE_APP"
+bm_run
+it "no Strait line when the app is not installed"
+assert_not_contains "$OUT" "strait"
+
+unset BREW_MAINTENANCE_BREW BREW_MAINTENANCE_STAMP BREW_MAINTENANCE_STRAIT STRAIT_UPDATE_APP FAKE_LOG

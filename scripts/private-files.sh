@@ -44,4 +44,10 @@ PRIVATE_FILES=(
   # calibrated pass order and a hand-written FLIP_HINT. Restore it before running
   # the tool's install.sh, which keeps a config it finds. See docs/NEW-MACHINE.md.
   "$HOME/.config/manual-duplex/config|manual-duplex/config"
+
+  # Strait's display layout: the calibrated size and position of each display, in
+  # millimetres, keyed by display UUID. The UUIDs identify this machine's displays,
+  # and the numbers took a tape measure and a calibration session to find.
+  # See docs/STRAIT.md.
+  "$HOME/Library/Application Support/Strait/config.json|strait/config.json"
 )

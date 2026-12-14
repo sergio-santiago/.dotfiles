@@ -93,6 +93,8 @@ This repository contains my personal macOS development environment configuration
       hook pipeline and reaches the screen unprocessed. `/recap` still produces one on demand.
     - Global instructions (`CLAUDE.md`), behaviour rules (`rules/`), hooks and settings all tracked in
       `.dotfiles/claude/`, with a custom `statusline.sh`.
+    - `rules/narrow-tables.md` keeps tables narrow enough for a vertical screen, since Claude Code
+      turns a table that does not fit into a list and no setting controls it.
 - 🐙 **GitHub CLI (gh)**
     - GitHub command-line tool configured with SSH protocol.
 
@@ -145,7 +147,7 @@ flowchart LR
         claude["claude/"]
         misc["gh"]
         scripts["scripts/<br/>install · links · doctor · lint<br/>colors-check · private-sync · private-files<br/>backup-check · tests · bin/"]
-        docs["docs/<br/>COLORS.md · NEW-MACHINE.md"]
+        docs["docs/<br/>COLORS.md · NEW-MACHINE.md · STRAIT.md"]
         iterm["iterm/<br/>com.googlecode.iterm2.plist"]
     end
     subgraph home["🏠 $HOME"]
@@ -170,9 +172,10 @@ flowchart LR
 ```
 
 `scripts/` and `docs/` hold tooling and reference rather than configuration, so nothing in them is
-linked except the commands under `bin/`, `brew-maintenance` and `slack-clip` (copies a markdown
-message to the clipboard so it pastes into Slack with its formatting), which need to be on your
-`PATH`: `install.sh` and `doctor.sh` run behind `make link` and `make doctor`, `colors-check.sh` behind `make colors-check`, `lint.sh` behind `make lint`, `backup-check.sh` behind `make backup-check` and `make memory-snapshot`, `tests/` behind `make test`, and
+linked except the commands under `bin/`, `brew-maintenance`, `slack-clip` (copies a markdown
+message to the clipboard so it pastes into Slack with its formatting) and `strait-update` (installs
+and updates [Strait](docs/STRAIT.md), applying the temporary patches in `strait/patches/`), which need
+to be on your `PATH`: `install.sh` and `doctor.sh` run behind `make link` and `make doctor`, `colors-check.sh` behind `make colors-check`, `lint.sh` behind `make lint`, `backup-check.sh` behind `make backup-check` and `make memory-snapshot`, `tests/` behind `make test`, and
 `docs/COLORS.md` is the source of truth for the palette. `links.sh` holds the symlink map itself,
 sourced by `install.sh`, `doctor.sh` and the test suite, so what gets created, what gets verified and
 what the README documents cannot drift apart. `private-files.sh` is the same idea for the private
@@ -202,6 +205,7 @@ explanation in [Machine-private config](#️-machine-private-config-the-second-r
                                 git/identity-work
                                 git/allowed_signers-work
                                 finicky/finicky.ts, manual-duplex/config
+                                strait/config.json
                                 claude-memory/                → written by make memory-snapshot
                                 leak-denylist                 → read by make test
 ```
@@ -231,6 +235,7 @@ case is handed a throwaway one.
 | `test-fzf-widgets.sh` | That fzf's Ctrl+R runs with the repo theme. `fzf --fish` hands `$fish_color_comment` back to fish as code, so a `#` in it turns the rest of the line into a comment |
 | `test-readme.sh` | That the README's lists which restate the tree still match it, in both directions: the Make targets table, the Tests table, the `conf.d` and `functions` lists, the load order diagram's numbers and the symlink table |
 | `test-slack-clip.sh` | That `slack-clip` keeps the promises its header makes for Slack: no URL and no markdown marks in the plain text, one `<div>` and no `<p>`, and the tags each mark becomes |
+| `test-strait-update.sh` | That `strait-update --check` changes nothing, that a download with another bundle identifier or a broken signature never replaces the installed app, that a patch is built in and signed with the local certificate whose designated requirement survives a rebuild, and that a patch which no longer applies leaves the installed app alone, against a fake releases API and a two-line package |
 
 Two of these exist to prove a negative, which is the harder half. `brew-maintenance` takes its brew
 executable and its stamp path from environment variables, so a fake `brew`
@@ -448,6 +453,7 @@ and anything else that can find a binary.
 | `brew autoremove` | action | drops orphaned dependencies |
 | `brew doctor` | report | counted and shown, never fatal |
 | self-updating casks | report | listed with brew's record beside the version available |
+| Strait | report | says when a newer [Strait](docs/STRAIT.md) release exists, only if it is installed |
 
 Two things follow from it. `brew doctor` exits 1 for any warning it has, and its own output asks
 you to ignore those warnings, so a run that inherited that status called a healthy machine broken.
@@ -528,7 +534,7 @@ It wires the repo into `$HOME` like this:
 | `gh/config.yml` | `~/.config/gh/config.yml` |
 | `claude/{CLAUDE.md,settings.json,statusline.sh}` | `~/.claude/…` |
 | `claude/{rules,hooks}` | `~/.claude/…` |
-| `scripts/bin/{brew-maintenance,slack-clip}` | `~/.local/bin/…` |
+| `scripts/bin/{brew-maintenance,slack-clip,strait-update}` | `~/.local/bin/…` |
 
 <details>
 <summary>Prefer to link manually? (click to expand)</summary>
@@ -572,6 +578,7 @@ ln -sfh ~/.dotfiles/claude/rules ~/.claude/rules
 ln -sfh ~/.dotfiles/claude/hooks ~/.claude/hooks
 ln -sfh ~/.dotfiles/scripts/bin/brew-maintenance ~/.local/bin/brew-maintenance
 ln -sfh ~/.dotfiles/scripts/bin/slack-clip ~/.local/bin/slack-clip
+ln -sfh ~/.dotfiles/scripts/bin/strait-update ~/.local/bin/strait-update
 
 # GitHub CLI (gh)
 mkdir -p ~/.config/gh
@@ -835,6 +842,7 @@ decision.
 | `~/.config/git/allowed_signers-work` | The public signing key for the work and personal addresses, for local signature checks | **No.** A public key, but it names the employer |
 | `~/.config/finicky/finicky.ts` | Link routing rules, naming the work Chrome profiles | **No.** Same reason |
 | `~/.config/manual-duplex/config` | The printer queue (part of its MAC), the calibrated pass order and a hand-written flip message | **No.** Machine-specific, restored before reinstalling the tool |
+| `~/Library/Application Support/Strait/config.json` | Each display's calibrated size and position in millimetres, keyed by display UUID | **No.** But the UUIDs identify this machine's displays, and the numbers took a calibration session |
 
 Beside the map, `make memory-snapshot` writes `claude-memory/`: the Claude Code memory of the repos
 `make backup-check` watches (this repo, the private one, and any named in

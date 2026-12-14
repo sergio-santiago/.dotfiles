@@ -1,0 +1,64 @@
+Carry a crossing across the bezels with the motion of the speed window
+
+Strait continues a diagonal move across the gap between two panels at the move's
+slope, and reads that slope from the last pointer report alone. On a slow move a
+report is a pixel or two, so one stray sideways pixel reads as 45° and shifts the
+entry by the whole gap: up to 54 mm across a 27 mm bezel, measured on this desk.
+
+The slope now comes from the motion summed over the 50 ms speed window the engine
+already keeps, a move under 3 mm in that window crosses straight, and slopes up to
+0.2 count as straight. Measured with slow jittery moves: 0.3 mm instead of 54 mm.
+Fast diagonal flicks still carry across, as intended.
+
+Temporary: proposed upstream. Delete this file once a release includes the fix,
+and strait-update goes back to installing the official build.
+
+diff --git a/Sources/StraitCore/Engine.swift b/Sources/StraitCore/Engine.swift
+index 8512312..c59cca1 100644
+--- a/Sources/StraitCore/Engine.swift
++++ b/Sources/StraitCore/Engine.swift
+@@ -136,9 +136,7 @@ public final class Engine {
+ 
+         let (side, exit) = Self.exit(from: prev, to: raw, frame: s.frame)
+         let exitMM = s.toMillimetres(exit)
+-        let motionMM = CGVector(
+-            dx: (raw.x - prev.x) * s.panel.width / s.frame.width,
+-            dy: (raw.y - prev.y) * s.panel.height / s.frame.height)
++        let motionMM = crossingMotion(now: now)
+         let hold = Self.holdPoint(raw, in: s.frame)
+ 
+         if let neighbour = neighbour(of: source, side: side, exitMM: exitMM, motion: motionMM) {
+@@ -167,6 +165,21 @@ public final class Engine {
+                                      dy: delta.dy * display.panel.height / display.frame.height)))
+     }
+ 
++    /// Below this much travel in the speed window, in mm, a crossing goes straight across the gap.
++    static let slopeMinTravel = 3.0
++    /// Slopes up to this (about 11°) count as straight across.
++    static let slopeDeadZone = 0.2
++
++    /// The motion whose slope carries a crossing across the bezels: the whole speed window rather
++    /// than the last report. A slow, aimed move reports a pixel or two at a time, so one stray
++    /// sideways pixel would read as 45° and shift the entry by the full gap. Summed over the window
++    /// that noise averages out, and a move too slow to be a flick crosses straight.
++    private func crossingMotion(now: TimeInterval) -> CGVector {
++        let window = recent.filter { now - $0.time <= Self.speedWindow }
++        let sum = window.reduce(CGVector.zero) { CGVector(dx: $0.dx + $1.mm.dx, dy: $0.dy + $1.mm.dy) }
++        return hypot(sum.dx, sum.dy) < Self.slopeMinTravel ? .zero : sum
++    }
++
+     /// Physical speed out through `side` over the last speed window, in mm/s.
+     func speed(toward side: Side, now: TimeInterval) -> Double {
+         recent.filter { now - $0.time <= Self.speedWindow }.reduce(0) { $0 + side.outward($1.mm) } / Self.speedWindow
+@@ -242,7 +255,10 @@ public final class Engine {
+             guard let gap = Self.panelGap(from: s, to: t, side: side) else { continue }
+             let along = side.isHorizontal ? motion.dx : motion.dy
+             let across = side.isHorizontal ? motion.dy : motion.dx
+-            let slope = along == 0 ? 0 : min(max(across / along * (side == .left || side == .top ? -1 : 1), -Self.maxSlope), Self.maxSlope)
++            let raw = along == 0 ? 0 : min(max(across / along * (side == .left || side == .top ? -1 : 1), -Self.maxSlope), Self.maxSlope)
++            // Dead zone: hand tremor on a near-straight move must not shift the entry across a
++            // wide gap. Past it the slope grows continuously, so there is no jump at the edge.
++            let slope = raw > 0 ? max(0, raw - Self.slopeDeadZone) : min(0, raw + Self.slopeDeadZone)
+             let start = side.isHorizontal ? exitMM.y : exitMM.x
+             let perpendicular = start + slope * gap
+             let low = side.isHorizontal ? t.panel.minY : t.panel.minX

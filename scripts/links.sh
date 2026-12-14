@@ -33,5 +33,6 @@ LINKS=(
   "claude/rules|$HOME/.claude/rules"
   "scripts/bin/brew-maintenance|$HOME/.local/bin/brew-maintenance"
   "scripts/bin/slack-clip|$HOME/.local/bin/slack-clip"
+  "scripts/bin/strait-update|$HOME/.local/bin/strait-update"
   "gh/config.yml|$HOME/.config/gh/config.yml"
 )

@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+################################################################################
+# Strait: install, update or check
+#
+# Description:
+#   Strait (github.com/seiry/strait) moves the pointer between displays by their
+#   physical size and position. It has no updater of its own and no Homebrew cask,
+#   so this is the one place that fetches it: the latest GitHub release, or the one
+#   named, unpacked into /Applications.
+#
+#   Two ways to install, chosen by scripts/strait/patches:
+#
+#     empty      the official build, as published
+#     patches    that release's source with the patches applied, built here with
+#                the Command Line Tools, inside the official app bundle
+#
+#   The patches are temporary by design: each one is proposed upstream and deleted
+#   once a release includes it. When the last one goes, this script goes back to
+#   the official build on its own. A patch that no longer applies stops the run
+#   before anything installed is touched. See docs/STRAIT.md.
+#
+#   A patched build is signed with a local certificate, created on first use in a
+#   keychain of its own, so the Accessibility grant survives later rebuilds. The
+#   official build is signed ad hoc, so each update needs the grant again.
+#
+#   Nothing here runs on its own. `brew-maintenance` calls `--check` to say when a
+#   newer release exists, and installing it stays a decision. The project publishes
+#   a release on every push, so following each one is not the point.
+#
+#   The layout lives in ~/Library/Application Support/Strait/config.json, which an
+#   update never touches. That file is in the private repo (scripts/private-files.sh)
+#   because it names the displays by UUID.
+#
+# Usage:
+#   strait-update                    install the latest release, or update to it
+#   strait-update --check            say whether there is anything to install
+#   strait-update --version <tag>    install that release (e.g. v202612111751)
+#
+# Environment (overridable, used by scripts/tests):
+#   STRAIT_UPDATE_API          releases API base (default: GitHub's)
+#   STRAIT_UPDATE_APP          where the app lives (default: /Applications/Strait.app)
+#   STRAIT_UPDATE_PATCHES      patch directory (default: scripts/strait/patches)
+#   STRAIT_UPDATE_KEYCHAIN     signing keychain (default: in ~/Library/Keychains)
+#   STRAIT_UPDATE_NO_LAUNCH    set to 1 to skip quitting, relaunching and the pane
+################################################################################
+
+set -euo pipefail
+
+SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+API="${STRAIT_UPDATE_API:-https://api.github.com/repos/seiry/strait/releases}"
+APP="${STRAIT_UPDATE_APP:-/Applications/Strait.app}"
+PATCHES="${STRAIT_UPDATE_PATCHES:-$SELF_DIR/../strait/patches}"
+KEYCHAIN="${STRAIT_UPDATE_KEYCHAIN:-$HOME/Library/Keychains/strait-signing.keychain-db}"
+NO_LAUNCH="${STRAIT_UPDATE_NO_LAUNCH:-0}"
+BUNDLE_ID="io.github.seiry.strait"
+IDENTITY="Strait Local Signing"
+MARK_KEY="StraitLocalPatches"
+
+if [[ -t 1 ]]; then
+  BOLD=$'\033[1m'; DIM=$'\033[2m'; RESET=$'\033[0m'
+  GREEN=$'\033[38;2;68;243;115m'; YELLOW=$'\033[38;2;255;236;153m'; RED=$'\033[38;2;255;77;77m'
+else
+  BOLD=""; DIM=""; RESET=""; GREEN=""; YELLOW=""; RED=""
+fi
+pass() { printf "  %s✓%s %s\n" "$GREEN" "$RESET" "$1"; }
+warn() { printf "  %s!%s %s\n" "$YELLOW" "$RESET" "$1"; }
+fail() { printf "  %s✗%s %s\n" "$RED" "$RESET" "$1" >&2; }
+
+usage() {
+  cat <<EOF
+${BOLD}strait-update${RESET} - install, update or check Strait
+
+  (no option)        install the latest release, or update to it
+  --check            say whether there is anything to install, change nothing
+  --version <tag>    install that release (e.g. v202612111751)
+  -h, --help         this text
+EOF
+}
+
+CHECK=0 WANT=""
+while (($#)); do
+  case "$1" in
+    --check) CHECK=1 ;;
+    --version) WANT="${2:?--version needs a tag}"; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) printf "unknown option: %s\n\n" "$1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+for tool in curl jq ditto codesign; do
+  command -v "$tool" >/dev/null 2>&1 || { fail "$tool not found"; exit 2; }
+done
+
+plist() { /usr/bin/plutil -extract "$2" raw -o - "$1/Contents/Info.plist" 2>/dev/null || true; }
+
+# The patch set, as one line: each file's name and the start of its hash. Stamped into
+# the installed bundle, so --check can tell a build with the current patches from one
+# made with older ones, or from the official build.
+PATCH_FILES=()
+if [[ -d "$PATCHES" ]]; then
+  while IFS= read -r f; do PATCH_FILES+=("$f"); done < <(find "$PATCHES" -maxdepth 1 -name '*.patch' | sort)
+fi
+patch_set() {
+  local f out=""
+  for f in ${PATCH_FILES[@]+"${PATCH_FILES[@]}"}; do
+    out+="$(basename "$f"):$(shasum -a 256 "$f" | cut -c1-12) "
+  done
+  printf '%s' "${out% }"
+}
+WANT_PATCHES="$(patch_set)"
+
+# The release to move to, as JSON: the latest, or the tag asked for.
+RELEASE_URL="$API/latest"
+[[ -n "$WANT" ]] && RELEASE_URL="$API/tags/$WANT"
+if ! RELEASE="$(curl -fsSL -H 'Accept: application/vnd.github+json' "$RELEASE_URL")"; then
+  fail "could not read $RELEASE_URL"
+  exit 1
+fi
+TAG="$(jq -r '.tag_name // empty' <<<"$RELEASE")"
+PAGE="$(jq -r '.html_url // empty' <<<"$RELEASE")"
+SOURCE_URL="$(jq -r '.tarball_url // empty' <<<"$RELEASE")"
+ZIP_URL="$(jq -r '[.assets[]? | select(.name | test("^Strait-.*\\.zip$"))][0].browser_download_url // empty' <<<"$RELEASE")"
+if [[ -z "$TAG" || -z "$ZIP_URL" ]]; then
+  fail "the release has no tag or no Strait-*.zip asset"
+  exit 1
+fi
+AVAILABLE="${TAG#v}"
+CURRENT="$(plist "$APP" CFBundleShortVersionString)"
+CURRENT_PATCHES="$(plist "$APP" "$MARK_KEY")"
+describe() { [[ -n "$1" ]] && printf 'patched' || printf 'official'; }
+
+if ((CHECK)); then
+  if [[ -z "$CURRENT" ]]; then
+    warn "Strait is not installed. ${AVAILABLE} is available: strait-update"
+  elif [[ "$CURRENT" != "$AVAILABLE" ]]; then
+    warn "Strait ${CURRENT} installed, ${AVAILABLE} available ${DIM}${PAGE}${RESET}"
+  elif [[ "$CURRENT_PATCHES" != "$WANT_PATCHES" ]]; then
+    warn "Strait ${CURRENT} is $(describe "$CURRENT_PATCHES"), the patches ask for $(describe "$WANT_PATCHES"): strait-update"
+  else
+    pass "Strait ${CURRENT} ($(describe "$CURRENT_PATCHES")) is the latest release"
+  fi
+  exit 0
+fi
+
+if [[ "$CURRENT" == "$AVAILABLE" && "$CURRENT_PATCHES" == "$WANT_PATCHES" ]]; then
+  pass "Strait ${CURRENT} ($(describe "$CURRENT_PATCHES")) is already installed"
+  exit 0
+fi
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+printf "%sStrait %s → %s (%s)%s\n" "$BOLD" "${CURRENT:-none}" "$AVAILABLE" "$(describe "$WANT_PATCHES")" "$RESET"
+curl -fsSL -o "$WORK/strait.zip" "$ZIP_URL" || { fail "download failed: $ZIP_URL"; exit 1; }
+ditto -x -k "$WORK/strait.zip" "$WORK/unpacked" || { fail "the archive did not unpack"; exit 1; }
+NEW="$WORK/unpacked/Strait.app"
+
+# Refuse anything that is not an intact Strait bundle before touching the installed one.
+[[ -d "$NEW" ]] || { fail "the archive holds no Strait.app"; exit 1; }
+id="$(plist "$NEW" CFBundleIdentifier)"
+[[ "$id" == "$BUNDLE_ID" ]] || { fail "unexpected bundle identifier: ${id:-none}"; exit 1; }
+codesign --verify --deep "$NEW" 2>/dev/null || { fail "the bundle's signature does not verify"; exit 1; }
+pass "downloaded and verified $(basename "$ZIP_URL")"
+
+# The local signing identity: a self-signed code signing certificate in a keychain of
+# its own, unlocked with a password kept beside it, so codesign never shows a dialog
+# and the login keychain is left alone. Created once, reused by every rebuild.
+ensure_identity() {
+  local pwfile="${KEYCHAIN%.keychain-db}.password"
+  if [[ ! -f "$KEYCHAIN" ]]; then
+    local pw cfg="$WORK/cert.cnf"
+    pw="$(openssl rand -hex 16)"
+    printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=%s\n[ext]\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\nbasicConstraints=critical,CA:false\n' "$IDENTITY" >"$cfg"
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$WORK/key.pem" -out "$WORK/cert.pem" -days 3650 -config "$cfg" 2>/dev/null
+    openssl pkcs12 -export -legacy -inkey "$WORK/key.pem" -in "$WORK/cert.pem" -name "$IDENTITY" -out "$WORK/id.p12" -passout pass:"$pw" 2>/dev/null \
+      || openssl pkcs12 -export -inkey "$WORK/key.pem" -in "$WORK/cert.pem" -name "$IDENTITY" -out "$WORK/id.p12" -passout pass:"$pw"
+    security create-keychain -p "$pw" "$KEYCHAIN"
+    security set-keychain-settings "$KEYCHAIN"
+    security import "$WORK/id.p12" -k "$KEYCHAIN" -P "$pw" -T /usr/bin/codesign >/dev/null
+    security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$KEYCHAIN" >/dev/null
+    (umask 077 && printf '%s' "$pw" >"$pwfile")
+    pass "created the local signing certificate" >&2
+  fi
+  security unlock-keychain -p "$(cat "$pwfile")" "$KEYCHAIN"
+  security find-identity -p codesigning "$KEYCHAIN" | awk -v n="\"$IDENTITY\"" 'index($0, n) {print $2; exit}'
+}
+
+if ((${#PATCH_FILES[@]})); then
+  command -v swift >/dev/null 2>&1 || { fail "swift not found: install the Command Line Tools (xcode-select --install)"; exit 2; }
+  [[ -n "$SOURCE_URL" ]] || { fail "the release names no source archive"; exit 1; }
+  curl -fsSL -o "$WORK/source.tgz" "$SOURCE_URL" || { fail "download failed: $SOURCE_URL"; exit 1; }
+  mkdir "$WORK/source" && tar -xzf "$WORK/source.tgz" -C "$WORK/source" --strip-components 1
+  for f in ${PATCH_FILES[@]+"${PATCH_FILES[@]}"}; do
+    if ! git -C "$WORK/source" apply --check "$f" 2>/dev/null; then
+      fail "$(basename "$f") does not apply to ${TAG}. Nothing was installed"
+      warn "if ${TAG} already includes the fix, delete the patch. Otherwise refresh it against ${TAG}"
+      exit 1
+    fi
+    git -C "$WORK/source" apply "$f"
+  done
+  pass "applied ${#PATCH_FILES[@]} patch(es)"
+  if ! (cd "$WORK/source" && swift build -c release --product Strait >"$WORK/build.log" 2>&1); then
+    tail -20 "$WORK/build.log" >&2
+    fail "the build failed. Nothing was installed"
+    exit 1
+  fi
+  pass "built ${TAG} from source"
+  cp "$WORK/source/.build/release/Strait" "$NEW/Contents/MacOS/Strait"
+  /usr/bin/plutil -replace "$MARK_KEY" -string "$WANT_PATCHES" "$NEW/Contents/Info.plist"
+  hash="$(ensure_identity)"
+  [[ -n "$hash" ]] || { fail "no '$IDENTITY' identity in $KEYCHAIN"; exit 1; }
+  codesign --force --deep --sign "$hash" --keychain "$KEYCHAIN" --identifier "$BUNDLE_ID" "$NEW" 2>/dev/null
+  codesign --verify --deep "$NEW" 2>/dev/null || { fail "the patched bundle does not verify"; exit 1; }
+  pass "signed with '$IDENTITY'"
+fi
+
+if [[ "$NO_LAUNCH" != 1 ]]; then
+  pkill -x Strait 2>/dev/null && sleep 1 || true
+fi
+# Kept until the new one is in place, so a failed copy leaves the old app behind.
+[[ -d "$APP" ]] && mv "$APP" "$WORK/previous.app"
+if ! ditto "$NEW" "$APP"; then
+  [[ -d "$WORK/previous.app" ]] && mv "$WORK/previous.app" "$APP"
+  fail "could not install into $APP"
+  exit 1
+fi
+pass "installed $APP ($AVAILABLE, $(describe "$WANT_PATCHES"))"
+
+if [[ "$NO_LAUNCH" != 1 ]]; then
+  open "$APP"
+  # A rebuild signed by the same local certificate keeps the grant. Anything else is a
+  # new app to macOS: the official build always, a patched one the first time.
+  if [[ -z "$WANT_PATCHES" || "$(describe "$CURRENT_PATCHES")" != patched ]]; then
+    open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+    warn "grant Accessibility again: select Strait, remove it with −, add it back with +, then quit and reopen Strait"
+  fi
+fi

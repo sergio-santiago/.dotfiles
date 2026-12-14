@@ -69,6 +69,7 @@ This is deliberately a lookup and not an instruction to re-read the README.
 | `scripts/links.sh` | README *Repository layout & symlink map* table and its diagram, and the `ln -sfh` block under *Symlink configs*. `test-readme.sh` and `test-install.sh` cover the table and the block, not the diagram |
 | `Brewfile` | README *CLI tools* and *Apps (casks)* tables, and `doctor.sh`'s `REQUIRED`. Note a formula whose binary has a different name needs the mapping in `test-doctor.sh` too, and a formula from a third-party tap needs its `brew trust` line in the Makefile's `brew` target |
 | `scripts/bin/brew-maintenance` | README *Homebrew maintenance* (steps table, sample output, stamp path), and the `brew_nudge` threshold if the stamp format changed |
+| `scripts/strait/patches/` or `scripts/bin/strait-update` | `docs/STRAIT.md` (*The temporary patch*, *Known limitations*), `docs/NEW-MACHINE.md` step 7, and `test-strait-update.sh`. Deleting the last patch means the official build again: say so in all three |
 | `Makefile` targets | README *Make targets* table (`test-readme.sh` compares the names, not the descriptions) |
 | added or removed a test file | README *Tests* table (`test-readme.sh` compares the names), and the table above if it compares a doc with code |
 | `fish/conf.d/` filenames or numbering | README *Fish load order* diagram and the *conf.d/ files* list |

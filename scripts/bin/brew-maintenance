@@ -286,6 +286,22 @@ do_reports() {
   else
     record greedy ok 0 "no self-updating casks"
   fi
+
+  # Strait (docs/STRAIT.md) is the one app here that neither Homebrew nor an updater
+  # of its own keeps current, so this is where a newer release gets mentioned. Only
+  # when it is installed, and green like the casks above: it publishes a release on
+  # every push, so a newer one is news rather than work, and installing it is a
+  # separate decision (strait-update).
+  local strait="${BREW_MAINTENANCE_STRAIT:-strait-update}"
+  if command -v "$strait" >/dev/null 2>&1 && [[ -d "${STRAIT_UPDATE_APP:-/Applications/Strait.app}" ]]; then
+    out="$WORK/strait.out"
+    if "$strait" --check >"$out" 2>&1; then
+      # sed keeps the first line itself: head(), above, is this script's own function.
+      record strait ok 0 "$(sed -E -n '1{s/^ *(✓|!|✗) //; s/\|/ /g; p;}' "$out")"
+    else
+      record strait ok 0 "could not check for a newer release"
+    fi
+  fi
 }
 
 # ═══════════════════════════════════════════════════════════════════════════

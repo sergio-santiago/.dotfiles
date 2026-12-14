@@ -1,0 +1,87 @@
+Build Strait with the Command Line Tools alone
+
+Strait's editor uses SwiftUI's @State twice. Its macro plugin ships only with Xcode,
+so without Xcode the app does not compile. A small ObservableObject box does the same
+job. No behaviour changes.
+
+Needed only while scripts/strait/patches holds another patch: strait-update builds
+from source only then. Delete it together with the last behaviour patch.
+
+diff --git a/Sources/Strait/Editor.swift b/Sources/Strait/Editor.swift
+index 8578937..efda35f 100644
+--- a/Sources/Strait/Editor.swift
++++ b/Sources/Strait/Editor.swift
+@@ -253,7 +253,7 @@ private struct Header: View {
+ 
+ private struct LayoutCanvas: View {
+     @ObservedObject var model: EditorModel
+-    @State private var dragging: (id: String, start: CGPoint)?
++    @StateObject private var dragBox = StateBox<(id: String, start: CGPoint)?>(nil)
+ 
+     var body: some View {
+         GeometryReader { geometry in
+@@ -344,17 +344,17 @@ private struct LayoutCanvas: View {
+         .gesture(
+             DragGesture(coordinateSpace: .named("canvas"))
+                 .onChanged { value in
+-                    if dragging?.id != layout.id {
+-                        dragging = (layout.id, CGPoint(x: layout.x, y: layout.y))
++                    if dragBox.value?.id != layout.id {
++                        dragBox.value = (layout.id, CGPoint(x: layout.x, y: layout.y))
+                         model.selection = layout.id
+                     }
+-                    guard let start = dragging?.start else { return }
++                    guard let start = dragBox.value?.start else { return }
+                     let proposed = CGPoint(
+                         x: start.x + value.translation.width / scale,
+                         y: start.y + value.translation.height / scale)
+                     model.move(layout.id, to: model.snapped(layout.id, proposed: proposed, tolerance: 12 / scale + 3))
+                 }
+-                .onEnded { _ in dragging = nil })
++                .onEnded { _ in dragBox.value = nil })
+     }
+ }
+ 
+@@ -408,11 +408,11 @@ private enum InspectorTab: Hashable {
+ 
+ private struct Inspector: View {
+     @ObservedObject var model: EditorModel
+-    @State private var tab = InspectorTab.display
++    @StateObject private var tabBox = StateBox(InspectorTab.display)
+ 
+     var body: some View {
+         VStack(spacing: 0) {
+-            Picker("", selection: $tab) {
++            Picker("", selection: $tabBox.value) {
+                 Text("Display").tag(InspectorTab.display)
+                 Text("Crossing").tag(InspectorTab.crossing)
+                 Text("Windows Feel").tag(InspectorTab.windowsFeel)
+@@ -423,7 +423,7 @@ private struct Inspector: View {
+             .padding(16)
+             ScrollView {
+                 VStack(alignment: .leading, spacing: 22) {
+-                    switch tab {
++                    switch tabBox.value {
+                     case .display: DisplayPage(model: model)
+                     case .crossing: CrossingPage(model: model)
+                     case .windowsFeel: WindowsFeelPage(model: model)
+@@ -432,7 +432,7 @@ private struct Inspector: View {
+                 .padding(.horizontal, 18)
+                 .padding(.bottom, 18)
+             }
+-            .id(tab)
++            .id(tabBox.value)
+             .scrollIndicators(.never)
+         }
+         .glassSurface(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+@@ -762,3 +762,10 @@ private struct BezelEditor: View {
+         }
+     }
+ }
++
++/// Stand-in for @State, whose macro plugin ships only with Xcode: lets the app build with the
++/// Command Line Tools alone.
++final class StateBox<Value>: ObservableObject {
++    @Published var value: Value
++    init(_ value: Value) { self.value = value }
++}

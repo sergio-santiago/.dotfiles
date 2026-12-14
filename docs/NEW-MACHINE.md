@@ -42,7 +42,7 @@ git clone git@github.com:sergio-santiago/dotfiles-private.git ~/.dotfiles-privat
 make private-pull
 ```
 
-It restores SSH hosts, the work git identity and its signers file, the Finicky rules and the manual-duplex settings. See the README's *Machine-private config*.
+It restores SSH hosts, the work git identity and its signers file, the Finicky rules, the manual-duplex settings and Strait's display layout. See the README's *Machine-private config*.
 
 Open Finicky once and accept it as the default browser. Its rules name each Chrome profile by its
 directory (`chrome://version` → *Profile Path*, e.g. `Default` or `Profile 2`), not by its display
@@ -131,12 +131,38 @@ cd /tmp/manual-duplex && chmod +x install.sh manual-duplex.sh && ./install.sh
 Setup asks for the printer and prints a two-sheet calibration. Redo it any time with
 `~/.local/bin/manual-duplex --calibrate`, and check the result with `--doctor`.
 
-## 7. Projects with their own dependencies
+## 7. Physical pointer crossing (Strait)
+
+Only for a desk with several displays of different sizes. [Strait](https://github.com/seiry/strait)
+moves the pointer between displays by their size in millimetres rather than macOS's logical points.
+Why, how it was calibrated and what was ruled out: [STRAIT.md](STRAIT.md).
+
+**Order matters, as with manual-duplex:** run `make private-pull` (step 3) first, so Strait's layout
+is already in `~/Library/Application Support/Strait/config.json` when it starts.
+
+```bash
+strait-update          # latest release into /Applications, then opens Strait and the Accessibility pane
+```
+
+While `scripts/strait/patches` holds a patch, this builds Strait from source with the Command Line
+Tools, which the Homebrew install already brought, and creates the local signing certificate on its
+first run. See [STRAIT.md](STRAIT.md#the-temporary-patch).
+
+Grant **Accessibility** to Strait in the pane it opens, then quit and reopen Strait from its menu
+bar icon. Check it took with `jq .trusted "$HOME/Library/Application Support/Strait/status.json"`,
+which prints `true`.
+
+If this Mac's built-in display is new to the layout, Strait adds it with an estimated size: type in
+its row from [STRAIT.md](STRAIT.md#the-calibrated-layout). `brew-maintenance` says when a newer
+release exists, and `strait-update` installs it. A patched build keeps the Accessibility grant across
+updates, the official one needs it again each time.
+
+## 8. Projects with their own dependencies
 
 Each project installs its own, from a `Brewfile` and setup steps in its own repository. Nothing
 here installs a dependency that only one project uses.
 
-## 8. Check
+## 9. Check
 
 ```bash
 make doctor
