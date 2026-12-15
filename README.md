@@ -93,8 +93,8 @@ This repository contains my personal macOS development environment configuration
       hook pipeline and reaches the screen unprocessed. `/recap` still produces one on demand.
     - Global instructions (`CLAUDE.md`), behaviour rules (`rules/`), hooks and settings all tracked in
       `.dotfiles/claude/`, with a custom `statusline.sh`.
-    - `rules/narrow-tables.md` keeps tables narrow enough for a vertical screen, since Claude Code
-      turns a table that does not fit into a list and no setting controls it.
+    - `rules/narrow-tables.md` keeps every table cell within 4 lines, since Claude Code turns the
+      whole table into a list when one cell needs more, and no setting controls it.
 - 🐙 **GitHub CLI (gh)**
     - GitHub command-line tool configured with SSH protocol.
 
