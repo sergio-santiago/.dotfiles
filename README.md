@@ -95,6 +95,8 @@ This repository contains my personal macOS development environment configuration
       `.dotfiles/claude/`, with a custom `statusline.sh`.
     - `rules/narrow-tables.md` keeps every table cell within 4 lines, since Claude Code turns the
       whole table into a list when one cell needs more, and no setting controls it.
+    - `rules/pr-bodies.md` sets the look of pull request bodies: a summary box on top, an emoji per
+      section, coloured Mermaid diagrams and real output before prose.
 - 🐙 **GitHub CLI (gh)**
     - GitHub command-line tool configured with SSH protocol.
 

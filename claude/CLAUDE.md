@@ -24,6 +24,10 @@
   sentences for an aside. Never swap an em dash for a semicolon, that trades one tell for another
 - Semicolons that are syntax (RGB escape codes, shell, TypeScript, HTML entities) are code, not
   prose. Leave them alone
+- In Spanish, never use «Qué» as a table header, a heading or a label (nor «Qué y por qué», «Qué es»
+  and the like as a lone label). It is a literal translation of "What" and reads oddly. Name the
+  thing in the column or section instead: «Prueba», «Cambio», «Archivo», «Riesgo», «Alcance». This
+  covers chat replies, PRs, Linear, docs, notes and artifacts
 - Avoid the related tells: rhetorical triplets, "not just X but Y", "it's worth noting", padded
   openers, and closing every answer with an offer to do more
 
@@ -43,4 +47,5 @@
 
 ## General Conventions
 
-- PRs: title in English, description/body in Spanish. No test plan section unless asked
+- PRs: title in English, description/body in Spanish. No test plan section unless asked.
+  What was already tested, with its result, does go in. The look is in `rules/pr-bodies.md`
