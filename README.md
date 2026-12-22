@@ -680,9 +680,9 @@ A few things can't be symlinked and must be done by hand on a new machine. They 
    lists and their comments, new channels and file uploads, Gmail sends, replies and forwards), and leaves reading them allowed. The deny names the
    connector's tools, `mcp__claude_ai_<Service>__…`: a Slack plugin would expose the same actions
    under other names, which this list does not cover. The same list blocks the Linear tools that
-   merge or approve a pull request and the ones that delete comments, attachments, updates and
-   customers. A connector can rename its tools (Linear did in December 2026), and a deny with an
-   old name blocks nothing without any warning.
+   merge or approve a pull request and every one that deletes (`Delete*`). A connector can rename
+   its tools (Linear did in December 2026), and a deny with an old name blocks nothing without any
+   warning.
 6. **Add the Context7 MCP server.** `claude/rules/context7.md` instructs Claude to fetch library docs
    through Context7, and that rule *is* symlinked, so without the server a new machine gets an
    instruction pointing at a tool that isn't there. MCP servers live in `~/.claude.json`, outside the

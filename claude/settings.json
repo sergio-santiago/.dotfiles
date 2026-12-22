@@ -78,13 +78,7 @@
       "mcp__claude_ai_Linear__MergePullRequest",
       "mcp__claude_ai_Linear__EnablePullRequestAutoMerge",
       "mcp__claude_ai_Linear__SubmitPullRequestReview",
-      "mcp__claude_ai_Linear__DeleteComment",
-      "mcp__claude_ai_Linear__DeletePullRequestComment",
-      "mcp__claude_ai_Linear__DeleteAttachment",
-      "mcp__claude_ai_Linear__DeleteProjectUpdate",
-      "mcp__claude_ai_Linear__DeleteInitiativeUpdate",
-      "mcp__claude_ai_Linear__DeleteCustomer",
-      "mcp__claude_ai_Linear__DeleteCustomerRequest"
+      "mcp__claude_ai_Linear__Delete*"
     ],
     "ask": [
       "Bash(git commit:*)",
