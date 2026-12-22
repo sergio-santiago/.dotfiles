@@ -9,10 +9,10 @@ it in: `slack-clip <<'EOF' ... EOF`. The script's header lists what it supports.
 Write it in the language of the conversation it goes into (the thread, channel or person), not
 the language of this session. If that is not known, ask or use the one I used to describe it.
 
-Match the format to the kind of message, the way a person would:
+Match the format to the kind of message:
 
 - **A reply in a conversation** (answering someone, a question, a thank-you, a quick heads-up):
-  short and plain, like a human typing. No headers, no bullet lists, no emoji decoration.
+  short, plain and conversational. No headers, no bullet lists, no emoji decoration.
   A link or a bold word only if it helps.
 - **A structured update** (a written daily or standup, a status report, a summary of several
   items, an announcement, a handover): make it easy to scan. One idea per line or bullet, an emoji
@@ -24,7 +24,7 @@ to read, never as decoration.
 
 In either kind, anything that has a URL (a task, a PR, an issue, a doc, a dashboard) is linked
 with a short, readable text, never a bare URL. For PRs, the conventional-commit prefix of their
-title reads well as the link text (`fix: MinIO in web-app`).
+title reads well as the link text (`fix: date format in the invoice PDF`).
 
 ## Prompts for another session
 

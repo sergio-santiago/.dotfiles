@@ -27,17 +27,17 @@
 
 ## Writing Style
 
-- Never use em dashes (—) or semicolons in prose. They read as AI tells. This covers chat
+- Never use em dashes (—) or semicolons in prose. They break up the reading. This covers chat
   replies, READMEs, docs, code comments, commit messages and PR bodies
 - Use a colon for a definition in a list or table. Use a comma, a colon, parentheses or two
-  sentences for an aside. Never swap an em dash for a semicolon, that trades one tell for another
+  sentences for an aside. Never swap an em dash for a semicolon, that reads just as badly
 - Semicolons that are syntax (RGB escape codes, shell, TypeScript, HTML entities) are code, not
   prose. Leave them alone
 - In Spanish, never use «Qué» as a table header, a heading or a label (nor «Qué y por qué», «Qué es»
   and the like as a lone label). It is a literal translation of "What" and reads oddly. Name the
   thing in the column or section instead: «Prueba», «Cambio», «Archivo», «Riesgo», «Alcance». This
   covers chat replies, PRs, Linear, docs, notes and artifacts
-- Avoid the related tells: rhetorical triplets, "not just X but Y", "it's worth noting", padded
+- Avoid filler and stock phrases: rhetorical triplets, "not just X but Y", "it's worth noting", padded
   openers, and closing every answer with an offer to do more
 
 ## Working Method

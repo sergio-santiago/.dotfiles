@@ -20,7 +20,7 @@
 #
 #   It used to decide `rm` and `git reset` too. Telling a harmless rm from the
 #   command text took most of the code, and its questions were nearly all about
-#   scratch files, so they were approved unread. Those go to auto mode now.
+#   scratch files, so they were mostly noise. Those go to auto mode now.
 ################################################################################
 
 import json
