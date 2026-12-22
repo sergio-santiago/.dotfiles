@@ -74,7 +74,17 @@
       "mcp__claude_ai_Slack__slack_create_list",
       "mcp__claude_ai_Slack__slack_update_list",
       "mcp__claude_ai_Slack__slack_add_list_record",
-      "mcp__claude_ai_Slack__slack_update_list_record"
+      "mcp__claude_ai_Slack__slack_update_list_record",
+      "mcp__claude_ai_Linear__MergePullRequest",
+      "mcp__claude_ai_Linear__EnablePullRequestAutoMerge",
+      "mcp__claude_ai_Linear__SubmitPullRequestReview",
+      "mcp__claude_ai_Linear__DeleteComment",
+      "mcp__claude_ai_Linear__DeletePullRequestComment",
+      "mcp__claude_ai_Linear__DeleteAttachment",
+      "mcp__claude_ai_Linear__DeleteProjectUpdate",
+      "mcp__claude_ai_Linear__DeleteInitiativeUpdate",
+      "mcp__claude_ai_Linear__DeleteCustomer",
+      "mcp__claude_ai_Linear__DeleteCustomerRequest"
     ],
     "ask": [
       "Bash(git commit:*)",
