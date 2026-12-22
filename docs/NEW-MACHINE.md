@@ -44,13 +44,6 @@ make private-pull
 
 It restores SSH hosts, the work git identity and its signers file, the Finicky rules, the manual-duplex settings and Strait's display layout. See [PRIVATE.md](PRIVATE.md).
 
-Open Finicky once and accept it as the default browser. Its rules name each Chrome profile by its
-directory (`chrome://version` → *Profile Path*, e.g. `Default` or `Profile 2`), not by its display
-name, so Finicky needs **no Full Disk Access**: do not grant it. A display name would make it read
-Chrome's `Local State`, which macOS only allows with that permission, and that permission lets an
-app read every file in the account. If a profile is ever recreated its directory can change, and the
-rule has to follow it.
-
 ## 4. Apps installed by hand
 
 These carry their own updater or come from the App Store, so Homebrew would only add a stale
@@ -64,6 +57,13 @@ are in the `Brewfile` instead and arrived with `make install`.
 | Google Chrome | [google.com/chrome](https://www.google.com/chrome/) | The Finicky rules name it as the default browser and route links to its profiles |
 | iTerm2 | [iterm2.com](https://iterm2.com/) | The terminal. Load its preferences from `~/.dotfiles/iterm`, see the README's *iTerm2 Configuration* |
 | Claude Code | `curl -fsSL https://claude.ai/install.sh \| bash` | Everything under `claude/` configures it |
+
+With Chrome installed and its profiles signed in, open Finicky once and accept it as the default
+browser. Its rules name each Chrome profile by its directory (`chrome://version` → *Profile Path*,
+e.g. `Default` or `Profile 2`), not by its display name, so Finicky needs **no Full Disk Access**: do
+not grant it. A display name would make it read Chrome's `Local State`, which macOS only allows with
+that permission, and that permission lets an app read every file in the account. If a profile is ever
+recreated its directory can change, and the rule has to follow it.
 
 **Everyday apps**
 
