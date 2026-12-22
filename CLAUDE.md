@@ -47,13 +47,13 @@ failing test rather than a thing to remember. These already exist:
 | --- | --- |
 | `test-install.sh` | the README's `ln -sfh` block against `scripts/links.sh`, as source→destination pairs |
 | `test-doctor.sh` | the `Brewfile` against `doctor.sh`'s `REQUIRED` list, in both directions |
-| `test-private-sync.sh` | that `doctor.sh` and `private-sync.sh` source the same private file map, and the README's scope table and layout block against it |
+| `test-private-sync.sh` | that `doctor.sh` and `private-sync.sh` source the same private file map, and the scope table in `docs/PRIVATE.md` and the README's layout block against it |
 | `test-readme.sh` | the README's *Make targets* table against the `Makefile`, its *Tests* table against `scripts/tests/test-*.sh`, the *conf.d/ files* and *functions/ directory* lists and the load order diagram's numbers against `fish/`, and the symlink table against `scripts/links.sh`, all in both directions |
 | `test-claude-settings.sh` | every hook and status line command in `claude/settings.json` against a tracked, executable file that `scripts/links.sh` links |
 | `test-slack-clip.sh` | the promises in `slack-clip`'s own header about what Slack needs |
 | `test-git-identity.sh` | the README's git identity table against `git/config` and its `config-*` files, by domain, `git/allowed_signers` against `user.signingkey`, plus no stray address in the public repo |
 | `test-leak-denylist.sh` | every tracked file against the names in the private repo's `leak-denylist`, the guard for the employer rule above. Add a name there, never here |
-| `test-brew-nudge.sh` | the two visual claims the README makes about the reminder: the `▌` rule and its orange/cyan colours |
+| `test-brew-nudge.sh` | the two visual claims `docs/HOMEBREW.md` makes about the reminder: the `▌` rule and its orange/cyan colours |
 | `colors-check.sh` | Starship's declared colours against `docs/COLORS.md`, its total count and every copy of it in the prose, the fish theme's hexes, and the FZF and statusline code `COLORS.md` quotes. `test-colors-check.sh` proves it fails on drift |
 
 **When you add a doc claim that restates code, add the comparison to a test.** When you
@@ -68,15 +68,15 @@ This is deliberately a lookup and not an instruction to re-read the README.
 | --- | --- |
 | `scripts/links.sh` | README *Repository layout & symlink map* table and its diagram, and the `ln -sfh` block under *Symlink configs*. `test-readme.sh` and `test-install.sh` cover the table and the block, not the diagram |
 | `Brewfile` | README *CLI tools* and *Apps (casks)* tables, and `doctor.sh`'s `REQUIRED`. Note a formula whose binary has a different name needs the mapping in `test-doctor.sh` too, and a formula from a third-party tap needs its `brew trust` line in the Makefile's `brew` target |
-| `scripts/bin/brew-maintenance` | README *Homebrew maintenance* (steps table, sample output, stamp path), and the `brew_nudge` threshold if the stamp format changed |
+| `scripts/bin/brew-maintenance` | `docs/HOMEBREW.md` (steps table, sample output, stamp path), and the `brew_nudge` threshold if the stamp format changed |
 | `scripts/strait/patches/` or `scripts/bin/strait-update` | `docs/STRAIT.md` (*The temporary patch*, *Known limitations*), `docs/NEW-MACHINE.md` step 7, and `test-strait-update.sh`. Deleting the last patch means the official build again: say so in all three |
 | `Makefile` targets | README *Make targets* table (`test-readme.sh` compares the names, not the descriptions) |
 | added or removed a test file | README *Tests* table (`test-readme.sh` compares the names), and the table above if it compares a doc with code |
 | `fish/conf.d/` filenames or numbering | README *Fish load order* diagram and the *conf.d/ files* list |
 | `fish/functions/` | README *functions/ directory* list |
 | any colour, anywhere | `docs/COLORS.md` and `make colors-check` |
-| `scripts/private-files.sh` | README *Machine-private config*, which lists what is in scope and what it is worth |
-| the `gh repo create` hint printed by `private-sync.sh init` | the same command in the README's *Creating the remote is a manual step*. The README's copy carries the repo description, the script's is the short form, and they have to stay compatible |
+| `scripts/private-files.sh` | `docs/PRIVATE.md`, which lists what is in scope and what it is worth, and the README's layout block |
+| the `gh repo create` hint printed by `private-sync.sh init` | the same command in `docs/PRIVATE.md`, *Creating the remote is a manual step*. That copy carries the repo description, the script's is the short form, and they have to stay compatible |
 | the README or `.gitignore` heredocs inside `private-sync.sh init` | the live copies in `~/.dotfiles-private`. `init` only writes them when the repo does not exist yet, so an existing clone keeps the old text: regenerate into a temp dir with `DOTFILES_PRIVATE=/tmp/x private-sync.sh init`, copy the file across, and commit it there too |
 | `.claude/settings.json` or a `Makefile` target that changes the machine | the `ask` list in `.claude/settings.json`, the README *Claude Code* bullet, and `test-claude-settings.sh` |
 | `claude/settings.json` hooks | README *Claude Code* bullets, and `test-claude-settings.sh` |
@@ -96,7 +96,7 @@ sees. This has already produced one wrong "fix" in this repo's history.
 
 Currently marked as measured rather than guaranteed:
 
-- the login shell timing in the README's *The reminder* section
+- the login shell timing in `docs/HOMEBREW.md`, *The reminder*
 - `brew_nudge`'s per-call cost, in the same paragraph and in the `brew_nudge.fish` header
 
 If you cannot verify a number the way it was originally measured, leave it and say so.

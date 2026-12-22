@@ -78,7 +78,7 @@ assert_eq 1 "$(printf '%s\n' "$OUT" | grep -c .)"
 it "the reminder opens with a blank row, so it does not stick to what is above"
 assert_eq "" "$(printf '%s\n' "$OUT" | head -1)"
 
-# The rule and the command colour are the two visual claims the README makes about
+# The rule and the command colour are the two visual claims docs/HOMEBREW.md makes about
 # this line, so both are compared here rather than left to the eye.
 it "the reminder carries the ▌ rule in the left margin"
 assert_contains "$OUT" "▌"

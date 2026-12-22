@@ -481,14 +481,14 @@ for entry in "${PRIVATE_FILES[@]}"; do
 done
 assert_eq "" "${MAP_DIRS# }"
 
-# ── The README describes the same map ───────────────────────────────────────
-# The scope table names each $HOME file and the layout block each repo path, and
-# both are hand-written copies of private-files.sh.
+# ── The docs describe the same map ──────────────────────────────────────────
+# The scope table in docs/PRIVATE.md names each $HOME file and the README's layout
+# block each repo path, and both are hand-written copies of private-files.sh.
 README="$DOTFILES/README.md"
-SCOPE_TABLE="$(grep -E '^\| `~/' "$README")"
+SCOPE_TABLE="$(grep -E '^\| `~/' "$DOTFILES/docs/PRIVATE.md")"
 LAYOUT_BLOCK="$(awk '/^~\/\.dotfiles-private +PRIVATE/{f=1} f && /^```/{exit} f' "$README")"
 
-it "the README's scope table and layout block are found"
+it "the scope table in PRIVATE.md and the README's layout block are found"
 assert_eq 0 "$([[ -n "$SCOPE_TABLE" && -n "$LAYOUT_BLOCK" ]] && echo 0 || echo 1)"
 
 NOT_IN_TABLE="" NOT_IN_LAYOUT=""
@@ -498,7 +498,7 @@ for entry in "${PRIVATE_FILES[@]}"; do
   grep -qF -- "$dest" <<<"$LAYOUT_BLOCK" || NOT_IN_LAYOUT+="$dest "
 done
 
-it "the README's scope table names every file in the map"
+it "the scope table in PRIVATE.md names every file in the map"
 assert_eq "" "${NOT_IN_TABLE% }"
 
 it "the README's layout block names every repo path in the map"
