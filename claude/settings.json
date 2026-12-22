@@ -125,7 +125,6 @@
     "command": "~/.claude/statusline.sh"
   },
   "language": "spanish",
-  "effortLevel": "high",
   "autoCompactWindow": 1000000,
   "awaySummaryEnabled": false,
   "pluginConfigs": {
@@ -152,5 +151,10 @@
       "$defaults",
       "Bash(pbcopy:*)"
     ]
+  },
+  "modelSettings": {
+    "claude-opus-5-6": {
+      "effortLevel": "high"
+    }
   }
 }

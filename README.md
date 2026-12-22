@@ -88,7 +88,7 @@ This repository contains my personal macOS development environment configuration
       over fixed words gives its variable each word inside the body. A `cd` counts while `&&`
       holds or when its directory exists. Heredoc bodies are read as data rather than as
       commands, and if the hook itself fails it asks rather than letting the command through.
-    - Defaults: auto mode, `high` effort, Spanish responses, voice dictation, fullscreen TUI, and no AI attribution in commits/PRs, session link trailer included.
+    - Defaults: auto mode, effort saved per model (`modelSettings`), Spanish responses, voice dictation, fullscreen TUI, and no AI attribution in commits/PRs, session link trailer included.
     - The automatic session recap is off (`awaySummaryEnabled`), because it is generated outside the
       hook pipeline and reaches the screen unprocessed. `/recap` still produces one on demand.
     - Global instructions (`CLAUDE.md`), behaviour rules (`rules/`), hooks and settings all tracked in

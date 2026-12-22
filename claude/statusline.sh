@@ -27,7 +27,7 @@
 #     .rate_limits.five_hour.resets_at           → reset countdown
 #
 # Context bar:
-#   The % is tokens in context against the model's whole window (1M on Opus 5.5),
+#   The % is tokens in context against the model's whole window,
 #   and settings.json sets autoCompactWindow to 1M, so compacting is a manual call
 #   and auto-compaction (~967K) is only a safety net.
 #   Not .context_window.used_percentage: since Claude Code 2.1.336 it measures
