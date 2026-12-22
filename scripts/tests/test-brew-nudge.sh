@@ -110,6 +110,13 @@ OUT="$(env XDG_CACHE_HOME="$OLD" PATH="$FAKEBIN:$PATH" \
 it "a threshold that is not a number falls back to the default, with no error"
 assert_eq "$(nudge_run "$OLD"; printf '%s' "$OUT")" "$OUT"
 
+# The default is written in three places: the function, doctor.sh, which has to call the
+# same run overdue, and docs/HOMEBREW.md.
+it "the default threshold is the same in brew_nudge, doctor.sh and docs/HOMEBREW.md"
+THRESHOLD="$(sed -nE 's/^ *set -l threshold ([0-9]+)$/\1/p' "$NUDGE")"
+assert_eq "$THRESHOLD $THRESHOLD" \
+  "$(sed -nE 's/^NUDGE_DAYS=([0-9]+)$/\1/p' "$DOTFILES/scripts/doctor.sh") $(sed -nE 's/^ *([0-9]+) days old or older.*/\1/p' "$DOTFILES/docs/HOMEBREW.md")"
+
 # ── Without brew there is nothing to suggest ────────────────────────────────
 OUT="$(env XDG_CACHE_HOME="$OLD" PATH="/usr/bin:/bin" \
   fish --no-config -c "source '$NUDGE'; brew_nudge" 2>/dev/null)"

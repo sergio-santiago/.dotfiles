@@ -221,7 +221,7 @@ from the real private repo.
 | File | What it pins down |
 |------|-------------------|
 | `test-brew-maintenance.sh` | The action/report split, against a fake `brew` that logs every call |
-| `test-brew-nudge.sh` | The reminder's thresholds, and that it stays under 5 ms per call |
+| `test-brew-nudge.sh` | The reminder's thresholds, that its default is the one `doctor.sh` and `docs/HOMEBREW.md` use, and that it stays under 5 ms per call |
 | `test-install.sh` | That `--dry-run` describes the real run exactly and creates nothing |
 | `test-doctor.sh` | That the `REQUIRED` list and the `Brewfile` have not drifted apart |
 | `test-private-sync.sh` | The secret screen, from both sides, that a refused push copies nothing, that an empty local file is never pushed over the repo's copy, and that the scope table in `docs/PRIVATE.md` and the README's layout block name every file in the map |
@@ -236,6 +236,7 @@ from the real private repo.
 | `test-colors-check.sh` | That `colors-check.sh` exits 1 on a drifted Starship colour, a stale colour count or a stale copy of it, an unreadable core table, an undocumented fish theme hex, and FZF or statusline code that no longer matches its quote in `COLORS.md` |
 | `test-backup-check.sh` | That `make backup-check` exits 1 on every way work can still be only on the disk, one at a time against a baseline that passes, and that a `launchd` agent only warns |
 | `test-readme.sh` | That the README's lists which restate the tree still match it, in both directions: the Make targets table, the Tests table, the `conf.d` and `functions` lists, the load order diagram's numbers and the symlink table. Also that no fish file writes a universal variable |
+| `test-doc-links.sh` | That every relative link in the README, `CLAUDE.md` and `docs/` reaches a file and a heading that exist |
 | `test-slack-clip.sh` | That `slack-clip` keeps the promises its header makes for Slack: no URL and no markdown marks in the plain text, one `<div>` and no `<p>`, and the tags each mark becomes |
 | `test-strait-update.sh` | That `strait-update --check` changes nothing, that a download with another bundle identifier or a broken signature never replaces the installed app, that a patch is built in and signed with the local certificate whose designated requirement survives a rebuild, and that a patch which no longer applies leaves the installed app alone, against a fake releases API and a two-line package |
 
