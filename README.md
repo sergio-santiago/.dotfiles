@@ -93,8 +93,9 @@ This repository contains my personal macOS development environment configuration
       hook pipeline and reaches the screen unprocessed. `/recap` still produces one on demand.
     - Global instructions (`CLAUDE.md`), behaviour rules (`rules/`), hooks and settings all tracked in
       `.dotfiles/claude/`, with a custom `statusline.sh`.
-    - `rules/narrow-tables.md` keeps every table cell within 4 lines, since Claude Code turns the
-      whole table into a list when one cell needs more, and no setting controls it.
+    - `rules/narrow-tables.md` keeps tables narrow enough to read without scrolling sideways. In
+      fullscreen, Claude Code scrolls a wide table in a reply, but in the plan approval dialog it
+      still turns the table into a list when one cell needs more than 4 lines.
     - `rules/pr-bodies.md` sets the look of pull request bodies: a summary box on top, an emoji per
       section, coloured Mermaid diagrams and real output before prose.
 - 🐙 **GitHub CLI (gh)**

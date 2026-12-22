@@ -1,15 +1,6 @@
 # Tables in a narrow terminal
 
-I read Claude Code on a vertical screen, about 105 columns wide. Claude Code wraps long text
-inside a cell, but when any cell would need more than 4 lines it renders the whole table as a
-list of "Header: value" blocks. I want tables, so keep every cell within 4 lines.
-
-- Budget per cell, with margin: about 250 characters with 2 columns (one of them short), 110
-  with 3 and 70 with 4. These are measured limits minus a safety margin, because the last
-  test at 100 characters with 4 columns already wrapped to 5 lines. Paths do not matter, only
-  the lines a cell needs. Aim for 3 lines and keep the 4th as margin
-- When a cell would run longer, split it into more rows: one row per point, with the first
-  cell left empty on the continuation rows. Do not cut the content to make it fit
-- `<br>` does not work in a cell, it prints literally
-- Use a code block instead of a table only when the content is code. For "current versus
-  proposed" on lines of a file, a `diff` block is still the right tool
+My terminal is about 105 columns wide. Always use a table for tabular data, never a list instead.
+Keep it narrow enough to avoid sideways scrolling: up to about 150 characters per cell with 3
+columns, 80 with 4, 40 with 6. In plans, a cell over 4 lines still turns the table into a list.
+Keep long paths out of cells, they do not wrap. `<br>` prints literally.
