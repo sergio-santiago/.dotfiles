@@ -533,30 +533,9 @@ and `.claude/settings.json`.
 
 ### 🪄 Manual steps (not automatable)
 
-A few things can't be symlinked and must be done by hand on a new machine. They are folded into
-[docs/NEW-MACHINE.md](docs/NEW-MACHINE.md) in the order that works, and explained here:
-
-1. **Install 1Password and enable its SSH agent** (required for SSH auth **and** commit signing):
-   1Password → **Settings → Developer → Use the SSH agent**. Commit signing uses `op-ssh-sign`,
-   already configured in `git/config`, so every `git commit` fails with
-   `cannot exec op-ssh-sign` until the app is there. Installed from 1password.com, since it
-   updates itself.
-2. **Install Google Chrome.** The Finicky rules restored by `make private-pull` name it as the
-   default browser and route some links to specific Chrome profiles, so link routing does nothing
-   useful without it. Also outside Homebrew, and the profiles have to be signed in by hand.
-3. **Install iTerm2 and load its preferences**. See [iTerm2 Configuration](#-iterm2-configuration-theme-colors--profiles) below.
-4. **Restore or create your private SSH hosts.** On a restore, `make private-pull` brings back
-   `~/.ssh/config.private`. On a first machine, write them there yourself (the installer creates an
-   empty `0600` file). See [SSH Configuration](#-ssh-configuration-publicprivate-split) and
-   [Machine-private config](#️-machine-private-config-the-second-repo) below.
-5. **Connect Slack and Gmail in claude.ai.** Claude Code picks up the claude.ai connectors of the
-   signed-in account, so they are set up there and not in this repo. Reading is allowed and the tools
-   that speak in your name are denied: see
-   [docs/CLAUDE-CODE.md](docs/CLAUDE-CODE.md#connectors).
-6. **Add the Context7 MCP server.** `claude/rules/context7.md` instructs Claude to fetch library docs
-   through Context7, and that rule *is* symlinked, so without the server a new machine gets an
-   instruction pointing at a tool that isn't there. MCP servers live in `~/.claude.json`, outside the
-   repo: add it with `claude mcp add --scope user --transport http context7 https://mcp.context7.com/mcp`.
+A few things can't be symlinked and are done by hand on a new machine: 1Password and its SSH agent,
+Chrome and its profiles, iTerm2's preferences, the private SSH hosts, the claude.ai connectors and the
+Context7 MCP server. [docs/NEW-MACHINE.md](docs/NEW-MACHINE.md) has them in the order that works.
 
 ---
 

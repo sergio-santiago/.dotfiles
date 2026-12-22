@@ -82,7 +82,7 @@ This is deliberately a lookup and not an instruction to re-read the README.
 | `.claude/settings.json` or a `Makefile` target that changes the machine | the `ask` list in `.claude/settings.json`, `docs/CLAUDE-CODE.md` (*Permissions*), and `test-claude-settings.sh` |
 | `claude/settings.json` | `docs/CLAUDE-CODE.md` (*Permissions*, *Connectors*, *Defaults*), and `test-claude-settings.sh` |
 | `claude/statusline.sh` | the script's own header (layout diagram, inputs, dependencies), `docs/CLAUDE-CODE.md` (*The status line*), and `test-statusline.sh` if `LANG_MARKERS`, the box layout or the context bar's window or zones changed. `COLOR_` lines are quoted in `docs/COLORS.md` and checked by `make colors-check` |
-| `claude/rules/` or `claude/CLAUDE.md` | `docs/CLAUDE-CODE.md` (*Rules*) and the Context7 manual step in the README |
+| `claude/rules/` or `claude/CLAUDE.md` | `docs/CLAUDE-CODE.md` (*Rules*) and the Context7 command in `docs/NEW-MACHINE.md`, step 5 |
 | `claude/hooks/bash-guard.py` | `docs/CLAUDE-CODE.md` (*Permissions*), which lists what it asks for, and `test-bash-guard.sh` |
 | `.shellcheckrc` disable list | the reason comment for each code in the file itself, which the README's `make lint` row points to |
 | `ssh/config` include order | the rationale comment in the file itself, and the README's SSH section |

@@ -15,7 +15,8 @@ install what this machine needs and skip the rest.
 1. Sign in to the App Store with your Apple ID, so the App Store apps below can install.
 2. Install **1Password** from [1password.com/downloads/mac](https://1password.com/downloads/mac),
    sign in, then enable **Settings → Developer → Use the SSH agent**. It holds the SSH key for
-   GitHub and signs every commit (`op-ssh-sign` in `git/config`).
+   GitHub and signs every commit (`op-ssh-sign` in `git/config`). Until the app is there, every
+   `git commit` fails with `cannot exec op-ssh-sign`.
 
 ## 2. Homebrew and this repo
 
@@ -43,6 +44,9 @@ make private-pull
 ```
 
 It restores SSH hosts, the work git identity and its signers file, the Finicky rules, the manual-duplex settings and Strait's display layout. See [PRIVATE.md](PRIVATE.md).
+
+On a first machine, with no copy to restore, write your SSH hosts in `~/.ssh/config.private` by hand:
+`make link` left it there empty, with mode `0600`.
 
 ## 4. Apps installed by hand
 
@@ -102,8 +106,13 @@ gh auth login        # gh itself (PRs, issues, API), and the HTTPS credential he
 claude mcp add --scope user --transport http context7 https://mcp.context7.com/mcp
 ```
 
+The second command adds the Context7 MCP server. MCP servers live in `~/.claude.json`, outside the
+repo, but `claude/rules/context7.md`, which tells Claude to look up library docs there, *is* symlinked:
+without the server, a new machine gets an instruction pointing at a tool that isn't there.
+
 Slack and Gmail come from the claude.ai connectors of the signed-in account: connect them there.
-`claude/settings.json` denies their tools that send anything in your name.
+`claude/settings.json` denies their tools that send anything in your name, see
+[CLAUDE-CODE.md](CLAUDE-CODE.md#connectors).
 
 Claude Code keeps its per-project memory in `~/.claude/projects/`, outside every repo. The private
 repo holds a snapshot of it in `claude-memory/`, and its README says how to restore it. Take a fresh

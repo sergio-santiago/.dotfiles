@@ -74,4 +74,4 @@ pipeline and reaches the screen unprocessed. `/recap` still produces one on dema
 - `rules/slack-and-clipboard.md` covers messages to paste into Slack, copied with `slack-clip`, and
   prompts for another session.
 - `rules/context7.md` sends library questions to the Context7 MCP server, which has to be added by hand:
-  see the README's [manual steps](../README.md#-manual-steps-not-automatable).
+  see [NEW-MACHINE.md](NEW-MACHINE.md), step 5.
