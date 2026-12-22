@@ -3,13 +3,15 @@
 # Tests for the README's lists that restate the tree
 #
 # Several README sections are hand-written copies of something a machine can read:
-# the Make targets table, the Tests table, the conf.d and functions lists, the
+# the Make targets table, the conf.d and functions lists, the
 # fish load order diagram and the symlink table. Each was in sync when this test
 # was written, and each is where the next drift lands, because nothing fails when
 # a target, a test or a fish file is added and the README is not.
 #
 # Every list is compared as a set, in both directions, and a failure reports the
 # names that differ rather than two counts, so it says what to add or remove.
+#
+# The table of tests in docs/TESTS.md is compared here too, for the same reason.
 #
 # One claim is not a list: that nothing in fish/ writes a universal variable.
 ################################################################################
@@ -38,12 +40,12 @@ assert_eq "" "$(set_diff "$MAKE_TARGETS" "$README_TARGETS")"
 it "the Makefile declares targets the test can read"
 assert_eq 0 "$([[ -n "$MAKE_TARGETS" ]] && echo 0 || echo 1)"
 
-# ── Tests table ─────────────────────────────────────────────────────────────
+# ── Tests table, in docs/TESTS.md ───────────────────────────────────────────
 TEST_FILES="$(cd "$DOTFILES/scripts/tests" && ls test-*.sh)"
-README_TESTS="$(sed -nE 's/^\| `(test-[a-z0-9-]+\.sh)` \|.*/\1/p' "$README")"
+DOC_TESTS="$(sed -nE 's/^\| `(test-[a-z0-9-]+\.sh)` \|.*/\1/p' "$DOTFILES/docs/TESTS.md")"
 
-it "the README's Tests table names every test file, and no others"
-assert_eq "" "$(set_diff "$TEST_FILES" "$README_TESTS")"
+it "the table in docs/TESTS.md names every test file, and no others"
+assert_eq "" "$(set_diff "$TEST_FILES" "$DOC_TESTS")"
 
 # ── fish/conf.d and fish/functions ──────────────────────────────────────────
 CONFD_FILES="$(find "$DOTFILES/fish/conf.d" -maxdepth 1 -name '*.fish' -exec basename {} \; | sort)"
@@ -66,7 +68,7 @@ it "the fish load order diagram has a node for every conf.d number, and no other
 assert_eq "" "$(set_diff "$CONFD_NUMBERS" "$DIAGRAM_NUMBERS")"
 
 it "the lists are not empty, so the comparisons above prove something"
-assert_eq 0 "$([[ -n "$README_CONFD" && -n "$README_FUNCTIONS" && -n "$README_TESTS" ]] && echo 0 || echo 1)"
+assert_eq 0 "$([[ -n "$README_CONFD" && -n "$README_FUNCTIONS" && -n "$DOC_TESTS" ]] && echo 0 || echo 1)"
 
 # ── No universal variables ──────────────────────────────────────────────────
 # The README promises that nothing in fish/ writes a universal variable. `set -U` is
