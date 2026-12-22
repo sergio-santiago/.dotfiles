@@ -120,9 +120,6 @@
       }
     ]
   },
-  "worktree": {
-    "baseRef": "fresh"
-  },
   "disableAgentView": true,
   "statusLine": {
     "type": "command",
@@ -149,13 +146,6 @@
   "autoContinueAtUsageLimit": true,
   "remoteControlAtStartup": true,
   "agentPushNotifEnabled": true,
-  "skipAutoPermissionPrompt": true,
-  "autoMode": {
-    "allow": [
-      "$defaults",
-      "Bash(pbcopy:*)"
-    ]
-  },
   "modelSettings": {
     "claude-opus-5-6": {
       "effortLevel": "high"
