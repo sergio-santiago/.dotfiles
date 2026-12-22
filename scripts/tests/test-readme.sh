@@ -10,6 +10,8 @@
 #
 # Every list is compared as a set, in both directions, and a failure reports the
 # names that differ rather than two counts, so it says what to add or remove.
+#
+# One claim is not a list: that nothing in fish/ writes a universal variable.
 ################################################################################
 
 README="$DOTFILES/README.md"
@@ -65,6 +67,29 @@ assert_eq "" "$(set_diff "$CONFD_NUMBERS" "$DIAGRAM_NUMBERS")"
 
 it "the lists are not empty, so the comparisons above prove something"
 assert_eq 0 "$([[ -n "$README_CONFD" && -n "$README_FUNCTIONS" && -n "$README_TESTS" ]] && echo 0 || echo 1)"
+
+# ── No universal variables ──────────────────────────────────────────────────
+# The README promises that nothing in fish/ writes a universal variable. `set -U` is
+# the obvious way to break that. A bare `set -x` is the quiet one: when a universal of
+# that name exists it writes to it, and fish saves it in fish_variables.
+unscoped_sets() { # file... → file:line of each export with no -g, or universal
+  awk '$1 == "set" {
+    flags = ""
+    for (i = 2; i <= NF && $i ~ /^-/; i++) flags = flags " " $i
+    universal = flags ~ / -[a-zA-Z]*U/ || flags ~ / --universal/
+    exported = flags ~ / -[a-zA-Z]*x/ || flags ~ / --export/
+    scoped = flags ~ / -[a-zA-Z]*[gl]/ || flags ~ / --(global|local)/
+    if (universal || (exported && !scoped)) print FILENAME ":" FNR
+  }' "$@"
+}
+
+SETS="$(mktemp -d "$SCRATCH/sets.XXXXXX")/planted.fish"
+printf '%s\n' 'set -gx GOOD 1' 'set -x BAD 1' '    set -Ux BAD 1' 'set -l x 0' 'set -g -x GOOD 1' >"$SETS"
+it "a planted bare export and a planted universal are both found, and nothing else"
+assert_eq "$SETS:2 $SETS:3" "$(unscoped_sets "$SETS" | tr '\n' ' ' | sed 's/ $//')"
+
+it "no fish file writes a universal variable, as the README says"
+assert_eq "" "$(unscoped_sets "$DOTFILES"/fish/*.fish "$DOTFILES"/fish/*/*.fish | tr '\n' ' ')"
 
 # ── Symlink table ───────────────────────────────────────────────────────────
 # Rows group sources with braces, `git/{config,ignore}`, and may end in `…` for

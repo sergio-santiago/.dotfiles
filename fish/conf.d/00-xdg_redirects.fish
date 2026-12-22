@@ -12,13 +12,13 @@
 
 # --- NPM ---
 # Config and cache redirected to XDG paths.
-set -x NPM_CONFIG_USERCONFIG "$HOME/.config/npm/npmrc"
-set -x NPM_CONFIG_CACHE "$HOME/.cache/npm"
+set -gx NPM_CONFIG_USERCONFIG "$HOME/.config/npm/npmrc"
+set -gx NPM_CONFIG_CACHE "$HOME/.cache/npm"
 
 # --- less history ---
 # Store less(1) history under ~/.cache instead of $HOME.
-set -x LESSHISTFILE "$HOME/.cache/lesshst"
+set -gx LESSHISTFILE "$HOME/.cache/lesshst"
 
 # --- Python REPL history ---
 # Redirect interactive Python shell history file.
-set -x PYTHON_HISTORY "$HOME/.cache/python_history"
+set -gx PYTHON_HISTORY "$HOME/.cache/python_history"
