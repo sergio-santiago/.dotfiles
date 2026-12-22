@@ -183,12 +183,22 @@ assert_contains "$(sl_context 120000 200000)" "compact!"
 it "no token count or window yet reads as empty, not as an error"
 assert_contains "$(sl_context null null)" "00%"
 
-# The effort level sits after the model name on row 2, over the zone and clock
-# icons of the rows below.
-sl_effort() { # model_name effort_json
-  printf '{"model":{"display_name":"%s"},"effort":%s,"workspace":{"current_dir":"%s"},"context_window":{"total_input_tokens":420000,"context_window_size":1000000},"rate_limits":{"five_hour":{"used_percentage":30,"resets_at":%s}}}' \
-    "$1" "$2" "$SL_SHORT" "$SL_RESET" |
+# The model's context window and effort level follow its name on row 2.
+sl_model() { # model_name window effort_json [usage_percent]
+  printf '{"model":{"display_name":"%s"},"effort":%s,"workspace":{"current_dir":"%s"},"context_window":{"total_input_tokens":100000,"context_window_size":%s},"rate_limits":{"five_hour":{"used_percentage":%s,"resets_at":%s}}}' \
+    "$1" "$3" "$SL_SHORT" "$2" "${4:-50}" "$SL_RESET" |
     env HOME="$SL_HOME" bash "$STATUSLINE" | sed $'s/\x1b\\[[0-9;]*m//g'
+}
+
+# What row 2 says from the model name on, without the box. The circle is a
+# private-use glyph nobody can read in a diff, so it comes out as an O.
+sl_settings() { # window effort_json
+  sl_model "Opus 1.0" "$1" "$2" | python3 -c '
+import re, sys
+row = sys.stdin.read().splitlines()[1]
+row = row[row.index("Opus 1.0"):].rstrip("│").rstrip()
+print(re.sub("[\U000f0000-\U0010fffd]", "O", row))
+'
 }
 
 # Prints the column where the closing "<icon> <word>" of rows 2, 3 and 4 starts
@@ -200,22 +210,51 @@ for line in sys.stdin.read().splitlines()[1:4]:
 '
 }
 
-for level in low medium high xhigh max; do
-  it "effort $level: the level shows, over the zone and clock icons"
-  OUT="$(sl_effort "Opus 1.0" "{\"level\":\"$level\"}")"
-  assert_eq "$level 1" "$(sed -n 2p <<< "$OUT" | grep -ow "$level") $(sl_tag_columns <<< "$OUT" | sort -u | grep -c .)"
+# Prints "<filled> <length>" of the usage bar on row 4
+sl_usage_bar() {
+  python3 -c '
+import sys
+row = sys.stdin.read().splitlines()[3]
+print(row.count("▓"), row.count("▓") + row.count("░"))
+'
+}
+
+for level in low medium high xhigh max ultra; do
+  it "effort $level: shows by name after the context window"
+  assert_eq "Opus 1.0 | 1M · O $level" "$(sl_settings 1000000 "{\"level\":\"$level\"}")"
 done
 
-it "a level this script does not know still shows by name"
-assert_contains "$(sl_effort "Opus 1.0" '{"level":"ultra"}' | sed -n 2p)" " ultra "
+it "a window under a million reads in K"
+assert_eq "Opus 1.0 | 200K · O high" "$(sl_settings 200000 '{"level":"high"}')"
 
-OUT="$(sl_effort "Opus 1.0" null)"
-it "a model with no effort level leaves the rest of its row empty"
-assert_eq "" "$(sed -n 2p <<< "$OUT" | sed 's/.*Opus 1\.0//; s/ //g; s/│//g')"
+it "a window between two millions keeps one decimal"
+assert_eq "Opus 1.0 | 1.5M · O high" "$(sl_settings 1500000 '{"level":"high"}')"
 
-it "and its usage row keeps its own value"
-assert_contains "$(sed -n 4p <<< "$OUT")" "30%"
+it "a model with no effort level leaves no separator behind"
+assert_eq "Opus 1.0 | 1M" "$(sl_settings 1000000 null)"
 
-OUT="$(sl_effort "A model with a long name" '{"level":"high"}')"
-it "a long model name still shows the level, and the box stays closed"
-assert_eq "high 1" "$(sed -n 2p <<< "$OUT" | grep -ow high) $(sl_geometry <<< "$OUT" | sort -u | grep -c .)"
+it "no window yet puts the bar before the effort level"
+assert_contains "$(sl_settings null '{"level":"high"}')" " | O high"
+
+it "with neither, the model stands alone"
+assert_eq "Opus 1.0" "$(sl_settings null null)"
+
+it "a missing effort level does not shift the usage row"
+assert_contains "$(sl_model "Opus 1.0" 1000000 null | sed -n 4p)" "50%"
+
+# The three icons share a column whatever the model row needs, and the bars reach it.
+for model in "X" "Opus 1.0" "A model with a long name"; do
+  OUT="$(sl_model "$model" 200000 '{"level":"medium"}')"
+  it "$model: the three icons share a column, and the box stays closed"
+  assert_eq "1 1" "$(sl_tag_columns <<< "$OUT" | sort -u | grep -c .) $(sl_geometry <<< "$OUT" | sort -u | grep -c .)"
+done
+
+it "a longer bar still fills in proportion"
+assert_eq "16 31" "$(sl_usage_bar <<< "$OUT")"
+
+it "with no effort level the bars keep their shortest length"
+assert_eq "5 10" "$(sl_model "Opus 1.0" 1000000 null | sl_usage_bar)"
+
+OUT="$(sl_model "Opus 1.0" 1000000 '{"level":"high"}' 100)"
+it "100% is a cell wider, and its bar gives that cell up to keep the column"
+assert_eq "1 12 12" "$(sl_tag_columns <<< "$OUT" | sort -u | grep -c .) $(sl_usage_bar <<< "$OUT")"

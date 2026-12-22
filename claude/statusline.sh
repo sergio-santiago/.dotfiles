@@ -6,10 +6,12 @@
 #   Generates a responsive 2-column boxed statusline showing:
 #     Left column:  project icon + folder, git branch+status,
 #                   diff stats (+added / -deleted)
-#     Right column: AI model + effort level, context bar + zone tag,
-#                   usage bar + reset time
+#     Right column: AI model + context window + effort level,
+#                   context bar + zone tag, usage bar + reset time
 #
 #   Column widths auto-fit the longest cell on each side (responsive layout).
+#   The effort, zone and clock icons share a column: when the model row needs more
+#   room it moves right and both bars grow to meet it, filled in proportion.
 #   The middle │ stays vertically aligned regardless of content length.
 #   The icon comes from the first LANG_MARKERS entry with a marker in the root.
 #   Frameworks and languages are also looked for in direct subdirectories
@@ -23,7 +25,7 @@
 #     .effort.level                              → effort level, absent on models without one
 #     .workspace.current_dir  (fallback .cwd)    → folder
 #     .context_window.total_input_tokens         → context bar % (tokens in context)
-#     .context_window.context_window_size        → context bar % (the model's window)
+#     .context_window.context_window_size        → context bar % and the window beside the model
 #     .rate_limits.five_hour.used_percentage     → usage bar %
 #     .rate_limits.five_hour.resets_at           → reset countdown
 #
@@ -46,11 +48,11 @@
 #
 # Output:
 #   5-line table with ANSI colors:
-#     ╭──────────┬─────────────────────────╮
-#     │  folder │ 󰧑 Model          󰪣 lvl  │
-#     │ 󰘬 branch │ ctx% context-bar 󰖙 zone │
-#     │ N+ 󰓢 -N  │ use% usage-bar 󱎫 reset  │
-#     ╰──────────┴─────────────────────────╯
+#     ╭──────────┬──────────────────────────╮
+#     │  folder │ 󰧑 Model | window · 󰪣 level │
+#     │ 󰘬 branch │ ctx% context-bar 󰖙 zone  │
+#     │ N+ 󰓢 -N  │ use% usage-bar 󱎫 reset   │
+#     ╰──────────┴──────────────────────────╯
 #
 # External dependencies: jq, python3 (both typically pre-installed on macOS).
 # Optional: lolcat, rainbows the model name when present.
@@ -73,8 +75,9 @@ readonly COLOR_ORANGE=$'\033[38;2;255;184;108m'   # Git special states
 readonly COLOR_GREEN=$'\033[38;2;68;243;115m'     # Added lines / fallback model
 readonly COLOR_PURPLE=$'\033[38;2;189;147;249m'   # Clock icon
 readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines
-readonly COLOR_CLAUDE=$'\033[38;2;215;119;87m'    # Effort level (close to the orange of Claude Code's menu)
-readonly COLOR_DIM=$'\033[38;2;108;108;108m'      # Placeholders, zero counts
+readonly COLOR_WINDOW=$'\033[38;2;166;173;200m'   # Context window (blue-grey, no other cell uses it)
+readonly COLOR_EFFORT=$'\033[38;2;177;185;249m'   # Effort level (the lavender Claude Code gives inline code)
+readonly COLOR_DIM=$'\033[38;2;108;108;108m'      # Placeholders, zero counts, separators after the model
 readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present
 readonly COLOR_BORDER_GRADIENT='170;170;170 70;70;70 170;170;170' # Box border, left to right: light grey, dark grey, light grey
 readonly COLOR_RESET=$'\033[0m'
@@ -109,9 +112,7 @@ readonly ICON_ZONE_HEAVY='󱗗'
 readonly ICON_ZONE_COMPACT='󰚌'
 
 # A circle that fills with the level: a quarter, half, three quarters, almost
-# full, full. From the Material set, like the zone and clock icons it stacks on:
-# the plain Unicode circles of Claude Code's own menu are narrower, so the
-# column looked crooked, and its solid one outweighed the rest of the box.
+# full, full. From the Material set, like the zone and clock icons it stacks on.
 readonly ICON_EFFORT_LOW='󰪟'
 readonly ICON_EFFORT_MEDIUM='󰪡'
 readonly ICON_EFFORT_HIGH='󰪣'
@@ -119,7 +120,16 @@ readonly ICON_EFFORT_XHIGH='󰪤'
 readonly ICON_EFFORT_MAX='󰪥'
 readonly ICON_EFFORT_OTHER='󰺕'
 
-readonly EFFORT_COLUMN=15 # Where the zone and clock icons start: "NN% " + 10-cell bar + space
+# The bar sets the model apart, the dot joins its two settings. It is the short
+# ASCII bar: │ fills the row's height and reads as a loose piece of the box.
+readonly ICON_MODEL_SEPARATOR='|'
+readonly ICON_EFFORT_SEPARATOR='·'
+
+# The effort, zone and clock icons share a column. The bars reach it, so it is
+# also what sets their length: 10 cells at least, more when the model row needs it.
+readonly MIN_BAR_LENGTH=10
+readonly SEPARATOR_WIDTH=3 # A separator and the space on each side
+readonly PERCENT_WIDTH=3 # "NN%"
 
 readonly MAX_BRANCH_LENGTH=40
 
@@ -432,11 +442,11 @@ format_relative_time() {
 }
 
 ################################################################################
-# Generate context usage bar with gradient colors
+# Generate context usage bar with gradient colors, $2 cells long
 ################################################################################
 generate_context_bar() {
     local percent="${1:-0}"
-    local bar_length=10
+    local bar_length="${2:-$MIN_BAR_LENGTH}"
     local filled=$(( (percent * bar_length + 50) / 100 ))
     [[ $filled -gt $bar_length ]] && filled=$bar_length
     [[ $filled -lt 0 ]] && filled=0
@@ -461,19 +471,19 @@ generate_context_bar() {
 }
 
 ################################################################################
-# Generate usage bar with block characters
+# Generate usage bar with block characters, $2 cells long
 ################################################################################
 generate_usage_bar() {
     local percent="${1:-0}"
-    local bar_length=10
-    local filled=$(( (percent + 5) / 10 ))
+    local bar_length="${2:-$MIN_BAR_LENGTH}"
+    local filled=$(( (percent * bar_length + 50) / 100 ))
     [[ $filled -gt $bar_length ]] && filled=$bar_length
     [[ $filled -lt 0 ]] && filled=0
 
     local bar=""
     local i
     for ((i=0; i<filled; i++)); do
-        bar+="${GRADIENT_COLORS[$i]}${ICON_USAGE_BAR_FILLED}"
+        bar+="${GRADIENT_COLORS[$(( i * 10 / bar_length ))]}${ICON_USAGE_BAR_FILLED}"
     done
     bar+="${COLOR_DIM}"
     for ((i=filled; i<bar_length; i++)); do
@@ -630,13 +640,30 @@ PYEOF
 }
 
 ################################################################################
-# Build the effort tag that follows the model name: padding, icon and level
-# Prints nothing when the model has no effort level. The padding lines the icon
-# up with the ones below, or leaves one space when the name is too long for it.
+# Shorten a token count for display: 200000 -> 200K, 1000000 -> 1M, 1500000 -> 1.5M
+# Prints nothing for zero or an empty value.
+################################################################################
+format_window() {
+    local tokens="${1:-0}"
+    (( tokens > 0 )) || return 0
+
+    if (( tokens < 1000000 )); then
+        printf '%dK' $(( tokens / 1000 ))
+        return
+    fi
+    local tenths=$(( tokens / 100000 ))
+    printf '%d' $(( tenths / 10 ))
+    (( tenths % 10 )) && printf '.%d' $(( tenths % 10 ))
+    printf 'M'
+}
+
+################################################################################
+# Build the effort tag: a circle that fills with the level, and its name.
+# Prints nothing when the model has no effort level. An unknown one gets a plain
+# circle and still shows by name.
 ################################################################################
 build_effort_tag() {
     local level="$1"
-    local model_width="$2"
     [[ -z "$level" ]] && return
 
     local icon
@@ -648,10 +675,20 @@ build_effort_tag() {
         max)    icon="$ICON_EFFORT_MAX" ;;
         *)      icon="$ICON_EFFORT_OTHER" ;;
     esac
+    printf '%s%s %s%s' "$COLOR_EFFORT" "$icon" "$level" "$COLOR_RESET"
+}
 
-    local pad=$(( EFFORT_COLUMN - model_width ))
-    (( pad < 1 )) && pad=1
-    printf '%*s%s%s %s%s' "$pad" '' "$COLOR_CLAUDE" "$icon" "$level" "$COLOR_RESET"
+################################################################################
+# Print how many cells a bar gets so that its icon lands on the shared column.
+# "100%" is one cell wider than "42%", and the bar gives that cell up.
+################################################################################
+bar_length_for() {
+    local percent="$1"
+    local icon_column="$2"
+    local percent_width=$PERCENT_WIDTH
+    (( percent >= 100 )) && percent_width=$(( PERCENT_WIDTH + 1 ))
+    # A space on each side of the bar
+    printf '%d' $(( icon_column - percent_width - 2 ))
 }
 
 ################################################################################
@@ -660,6 +697,7 @@ build_effort_tag() {
 build_usage_cell() {
     local session_pct="$1"
     local session_reset="$2"
+    local icon_column="$3"
 
     if [[ -z "$session_pct" ]]; then
         printf '%sno usage data yet%s' "$COLOR_DIM" "$COLOR_RESET"
@@ -671,7 +709,7 @@ build_usage_cell() {
 
     local session_color session_bar
     session_color=$(get_percent_color "$session_int")
-    session_bar=$(generate_usage_bar "$session_int")
+    session_bar=$(generate_usage_bar "$session_int" "$(bar_length_for "$session_int" "$icon_column")")
 
     printf '%s %s' "$(format_percent "$session_int" "$session_color")" "$session_bar"
 
@@ -697,6 +735,7 @@ format_statusline() {
     local session_reset="$7"
     local diff_stats="$8"
     local effort_level="$9"
+    local context_window="${10}"
 
     local diff_added="${diff_stats%%:*}"
     local diff_deleted="${diff_stats#*:}"
@@ -728,11 +767,28 @@ format_statusline() {
         right_1=$(printf '%s%s %s%s' "$COLOR_GREEN" "$ICON_AI" "$model_name" "$COLOR_RESET")
     fi
 
-    # The icon and the space after it take 2 cells
-    right_1+=$(build_effort_tag "$effort_level" $(( 2 + ${#model_name} )))
+    # The brain icon and the space after it take 2 cells
+    local model_width=$(( 2 + ${#model_name} ))
+    local window
+    window=$(format_window "$context_window")
+    local effort_separator="$ICON_MODEL_SEPARATOR"
+    if [[ -n "$window" ]]; then
+        effort_separator="$ICON_EFFORT_SEPARATOR"
+        right_1+=$(printf ' %s%s %s%s%s' "$COLOR_DIM" "$ICON_MODEL_SEPARATOR" "$COLOR_WINDOW" "$window" "$COLOR_RESET")
+        model_width=$(( model_width + SEPARATOR_WIDTH + ${#window} ))
+    fi
+
+    # Where the three icons start. A model row too long for the shortest bars
+    # pushes the column right, and the bars grow with it. The separator goes right
+    # before the icon, which only shows on a row short enough to leave slack.
+    local icon_column=$(( PERCENT_WIDTH + 1 + MIN_BAR_LENGTH + 1 ))
+    if [[ -n "$effort_level" ]]; then
+        (( model_width + SEPARATOR_WIDTH > icon_column )) && icon_column=$(( model_width + SEPARATOR_WIDTH ))
+        right_1+=$(printf '%*s%s%s %s' $(( icon_column - model_width - 2 )) '' "$COLOR_DIM" "$effort_separator" "$(build_effort_tag "$effort_level")")
+    fi
 
     local context_bar percent_color
-    context_bar=$(generate_context_bar "$percent_int")
+    context_bar=$(generate_context_bar "$percent_int" "$(bar_length_for "$percent_int" "$icon_column")")
     percent_color=$(get_percent_color "$percent_int")
     local right_2
     right_2=$(printf '%s %s' "$(format_percent "$percent_int" "$percent_color")" "$context_bar")
@@ -746,7 +802,7 @@ format_statusline() {
     right_2+=$(printf ' %s%s %s%s' "$zone_color" "$zone_icon" "$zone_text" "$COLOR_RESET")
 
     local right_3
-    right_3=$(build_usage_cell "$session_pct" "$session_reset")
+    right_3=$(build_usage_cell "$session_pct" "$session_reset" "$icon_column")
 
     layout_two_columns "$left_1" "$left_2" "$left_3" "$right_1" "$right_2" "$right_3"
 }
@@ -760,13 +816,14 @@ main() {
     local input
     input=$(parse_input)
 
-    local json_output model_name current_dir folder_name context_percent effort_level session_pct session_reset
+    local json_output model_name current_dir folder_name context_percent context_window effort_level session_pct session_reset
     json_output=$(echo "$input" | jq -r '
         (.context_window.context_window_size // 0) as $window
         | [
         .model.display_name // "Claude",
         .workspace.current_dir // .cwd // ".",
         (if $window > 0 then (.context_window.total_input_tokens // 0) * 100 / $window | round else 0 end),
+        $window,
         .effort.level // "",
         .rate_limits.five_hour.used_percentage // "",
         .rate_limits.five_hour.resets_at // ""
@@ -784,6 +841,7 @@ main() {
     model_name="${rest%%"$tab"*}";      rest="${rest#*"$tab"}"
     current_dir="${rest%%"$tab"*}";     rest="${rest#*"$tab"}"
     context_percent="${rest%%"$tab"*}"; rest="${rest#*"$tab"}"
+    context_window="${rest%%"$tab"*}";  rest="${rest#*"$tab"}"
     effort_level="${rest%%"$tab"*}";    rest="${rest#*"$tab"}"
     session_pct="${rest%%"$tab"*}";     rest="${rest#*"$tab"}"
     session_reset="$rest"
@@ -798,7 +856,7 @@ main() {
     local diff_stats
     diff_stats=$(get_diff_stats "$current_dir")
 
-    format_statusline "$folder_name" "$lang_icon" "$git_info" "$model_name" "$context_percent" "$session_pct" "$session_reset" "$diff_stats" "$effort_level"
+    format_statusline "$folder_name" "$lang_icon" "$git_info" "$model_name" "$context_percent" "$session_pct" "$session_reset" "$diff_stats" "$effort_level" "$context_window"
 }
 
 
