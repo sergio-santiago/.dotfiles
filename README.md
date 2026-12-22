@@ -142,7 +142,7 @@ flowchart LR
         bat["bat/themes"]
         claude["claude/"]
         misc["gh"]
-        scripts["scripts/<br/>install · links · doctor · lint<br/>colors-check · private-sync · private-files<br/>backup-check · tests · bin/"]
+        scripts["scripts/<br/>install · links · doctor · lint<br/>colors-check · private-sync · private-files<br/>backup-check · tests · bin/ · strait/"]
         docs["docs/<br/>COLORS.md · NEW-MACHINE.md · STRAIT.md"]
         iterm["iterm/<br/>com.googlecode.iterm2.plist"]
     end
@@ -652,7 +652,8 @@ GitHub HTTPS credentials are delegated to `gh auth git-credential`, so run `gh a
 
 `git/ignore` is the global gitignore. It keeps `CLAUDE.md`, `.claude/` and `.idea/` out of every
 repository, client ones included, so a personal agent file is never committed by accident. A repo
-that wants one of them tracked negates it in its own `.gitignore`, as this one does for `CLAUDE.md`.
+that wants one of them tracked negates it in its own `.gitignore`, as this one does for `CLAUDE.md`
+and `.claude/settings.json`.
 
 ---
 

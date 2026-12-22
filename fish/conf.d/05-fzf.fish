@@ -45,8 +45,10 @@ else
 end
 
 # ── 🕘 Ctrl+R: show the readable date, not the epoch ────────────────────────
-# fzf's history fields are date, epoch, command and it opens on epoch + command.
-# Its own Alt+T still cycles from here to command only and back to the epoch.
+# fzf's history fields are date, epoch, command, and it picks the ones to open on by
+# width: date + command above 120 columns, epoch + command above 100, command alone
+# below. This keeps the date at every width. Its own Alt+T still cycles from here to
+# command only and back to the epoch.
 set -gx FZF_CTRL_R_OPTS '--with-nth=1,3..'
 
 # ── 📐 Responsive preview handling ──────────────────────────────────────────

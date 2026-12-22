@@ -54,7 +54,7 @@ test: ## Run the test suite
 colors-check: ## Lint the linked_data_dark_rainbow palette for drift
 	@bash "$(DOTFILES)/scripts/colors-check.sh"
 
-lint: ## Run ShellCheck over every tracked bash script
+lint: ## Run ShellCheck over every tracked bash script, and fish's parser over every fish file
 	@bash "$(DOTFILES)/scripts/lint.sh"
 
 # ── The private half ────────────────────────────────────────────────────────

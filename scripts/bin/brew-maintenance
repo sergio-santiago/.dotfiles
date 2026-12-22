@@ -7,7 +7,7 @@
 #   summary at the end. Steps come in two classes:
 #
 #     action  update · upgrade · cleanup · autoremove   → decide the exit status
-#     report  doctor · greedy casks                    → never touch it
+#     report  doctor · greedy casks · Strait           → never touch it
 #
 #   That split is the whole point. `brew doctor` exits 1 for any warning at all,
 #   and its own output asks you to ignore those warnings, so a maintenance run

@@ -109,7 +109,7 @@ Run all four. They are fast and they are the repo's own contract:
 ```sh
 make test          # the suite
 make colors-check  # palette drift
-make lint          # shellcheck, zero findings
+make lint          # shellcheck and fish's own parser, zero findings
 make doctor        # the live environment
 ```
 
