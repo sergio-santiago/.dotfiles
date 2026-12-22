@@ -4,8 +4,8 @@
 #
 # Description:
 #   Sourced by scripts/private-sync.sh, which copies these files between $HOME and
-#   the separate private repo, and by scripts/doctor.sh, which reports when the two
-#   have drifted apart. One map read by both, for the same reason scripts/links.sh
+#   the separate private repo, and by scripts/doctor.sh and scripts/backup-check.sh,
+#   which report when the two have drifted apart. One map, for the same reason scripts/links.sh
 #   is one map: a copy in each would eventually disagree.
 #
 #   Format: "<absolute source under $HOME>|<path inside the private repo>"
@@ -19,7 +19,7 @@
 #   Not executable on its own, it only declares the array.
 ################################################################################
 
-# shellcheck disable=SC2034  # read by private-sync.sh, doctor.sh and the tests that source this
+# shellcheck disable=SC2034  # read by private-sync.sh, doctor.sh, backup-check.sh and the tests that source this
 PRIVATE_FILES=(
   # Host aliases with the user to log in as. Not a credential, the keys live in
   # 1Password, but it removes an attacker's enumeration step entirely.

@@ -30,15 +30,16 @@ Exit 0 means every action succeeded, whatever doctor had to say.
 
 ## Casks that update themselves
 
-Some casks, `iterm2` among them, carry their own updaters, so Homebrew's receipt records the version
-*it* installed rather than the one now on disk. Reported, and left alone on purpose:
+Some casks carry their own updaters, so Homebrew's receipt records the version *it* installed rather
+than the one now on disk. Reported, and left alone on purpose. None of the casks in the `Brewfile` is
+one of these. The example is from when `iterm2` was still installed as a cask:
 
 ```
 Casks with their own updater, left alone:
   iterm2         brew records 3.5.0      latest known 3.6.0
 ```
 
-The app is already current: its bundle reports 3.6.0, so what is behind is the bookkeeping, not the
+The app was already current: its bundle reported 3.6.0, so what was behind was the bookkeeping, not the
 software. `brew upgrade --cask --greedy` would download a whole app to install a version already
 installed. The command to correct the record is printed if you ever want it, and never run for you.
 

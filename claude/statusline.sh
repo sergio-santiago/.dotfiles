@@ -195,7 +195,8 @@ parse_input() {
 # often has a package.json for its assets), all of those before the generic build
 # and deploy tools, and Docker last of all, since almost every project ships a
 # compose file whatever it is.
-# A marker with * is a glob, anything else a path. Only the root is looked at.
+# A marker with * is a glob, anything else a path. Looked for in the root, and the
+# frameworks and languages one directory down too (see find_lang_entry).
 #
 # A Makefile is deliberately not a marker: every kind of project has one, so on
 # its own it says nothing about the language.

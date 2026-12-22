@@ -72,6 +72,9 @@ Beside the map, `make memory-snapshot` writes `claude-memory/`: the Claude Code 
 than a line in the map because it copies folders, and it is not screened, since memory notes are
 not where credentials go. `make backup-check` fails while the snapshot is out of date.
 
+`leak-denylist` is edited in the private repo itself, since it has no live copy in `$HOME`. It
+lists the company and client names that `test-leak-denylist.sh` looks for in this repo.
+
 The SSH hosts grant access to nothing. They are a **target list**, which is a different and smaller
 risk: publishing them would hand over the enumeration step, and if the hosts belong to a
 client it is their confidentiality and not only yours.

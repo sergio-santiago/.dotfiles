@@ -96,8 +96,8 @@ end
 
 # ── 🎨 Zoxide integration ───────────────────────────────────────────────────
 # Nothing to set. `_ZO_FZF_OPTS` *replaces* zoxide's own fzf arguments rather than
-# adding to them, and setting it to FZF_DEFAULT_OPTS cost `zi` the sixteen flags
-# zoxide passes for a reason. Verified with an fzf stub that dumps its argv:
+# adding to them, and setting it to FZF_DEFAULT_OPTS cost `zi` thirteen of the
+# sixteen flags zoxide passes for a reason. Verified with an fzf stub that dumps its argv:
 #
 #   unset   --delimiter=\t --nth=2 --read0 --exact --no-sort --exit-0 --cycle
 #           --keep-right --bind=ctrl-z:ignore,btab:up,tab:down --height=45%

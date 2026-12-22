@@ -26,6 +26,8 @@
 # Environment (overridable, used by scripts/tests):
 #   BREW_MAINTENANCE_STAMP    stamp file path
 #   BREW_MAINTENANCE_BREW     brew executable
+#   BREW_MAINTENANCE_STRAIT   strait-update executable
+#   STRAIT_UPDATE_APP         where Strait.app lives, shared with strait-update
 ################################################################################
 
 set -uo pipefail

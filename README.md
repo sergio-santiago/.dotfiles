@@ -9,14 +9,14 @@ This repository contains my personal macOS development environment configuration
     - Custom functions: `fish_greeting`, `fish_user_key_bindings`, `brew_nudge`, `claude_settings_nudge`, `claude-settings-fix`.
     - No welcome banner: a new shell opens on the prompt, and the greeting only speaks when a reminder is due.
 - 🧾 **Aliases**
-    - Well-structured and documented with practical usage examples, defined in `conf.d/08-aliases.fish`.
+    - Grouped by topic, with a note where the reason is not obvious, defined in `conf.d/08-aliases.fish`.
     - Includes smart aliases for modern tools: `l`/`ll` (eza), `v` (bat), `tree` (eza --tree), `c`/`c-yolo` (claude), plus `z`/`zi` from `07-zoxide.fish`...
 - 🎯 **FZF (Fuzzy Finder)**
     - Comprehensive configuration with `fd` integration for fast file/directory search.
     - Responsive preview windows with `bat` (files) and `eza` (directories).
     - Colors synchronized with the `linked_data_dark_rainbow` palette.
     - Custom keybindings and 80% height layout with rounded borders. `zi` keeps zoxide's own
-      narrower layout, because it also keeps zoxide's flags: see the note in `05-fzf.fish`.
+      shorter layout, because it also keeps zoxide's flags: see the note in `05-fzf.fish`.
 - 🔐 **SSH**
     - Public/private split config, managed from `.dotfiles/ssh` and using 1Password SSH agent for secure key management.
 - 🗝️ **A linked private repo**
@@ -64,8 +64,8 @@ This repository contains my personal macOS development environment configuration
 - 🤖 **Claude Code**
     - Custom boxed two-column status line: a project icon, the folder, git branch and state, diff
       stats, the model with its context window and effort level, a context bar with its zone tag, and
-      the 5-hour usage bar. The effort, zone and clock icons share a column, and both bars grow to
-      reach it when the model row is longer.
+      the 5-hour usage bar with its reset countdown. The effort, zone and clock icons share a column,
+      and both bars grow to reach it when the model row is longer.
     - The context bar measures tokens against the model's whole window: fresh under 200K, warm
       to 400K (the window Claude Code's `auto` auto-compaction is tuned to), heavy to 600K and
       `compact!` beyond. `autoCompactWindow` is set to 1M in `settings.json`, so compacting is
@@ -73,8 +73,8 @@ This repository contains my personal macOS development environment configuration
     - The project icon comes from marker files in the repo root (framework, language, runtime or
       build tool, falling back to a folder icon). Frameworks and languages are also looked for one
       directory down, so a Symfony app in `app/` beats a root `tsconfig.json`.
-    - Usage quota bar with 5-hour utilization percentage, gradient bar, and reset countdown.
-    - Granular permission rules: read-only git/gh commands auto-allowed, mutations require confirmation.
+    - Granular permission rules: read-only git/gh commands are allowed, and the usual writes (commit,
+      push, rebase, clean, and changes to PRs, issues, runs and repos) ask first. Auto mode decides the rest.
       `make` and `git branch` are allowed too, except `git branch -D` and `-f`, which ask in every
       repo. Inside this repo only, `.claude/settings.json` adds an `ask` for the `make` targets that
       install, link, change the shell or touch the private repo, so the global `make` allow keeps
@@ -180,8 +180,8 @@ to be on your `PATH`: `install.sh` and `doctor.sh` run behind `make link` and `m
 `docs/COLORS.md` is the source of truth for the palette. `links.sh` holds the symlink map itself,
 sourced by `install.sh`, `doctor.sh` and the test suite, so what gets created, what gets verified and
 what the README documents cannot drift apart. `private-files.sh` is the same idea for the private
-half: one list, read by `private-sync.sh` and by `doctor.sh`, so the sync and the health check cannot
-disagree about which files are in scope.
+half: one list, read by `private-sync.sh`, `doctor.sh` and `backup-check.sh`, so the sync and the
+checks cannot disagree about which files are in scope.
 
 `CLAUDE.md` at the root is not configuration either. It carries the repo-specific rules an agent
 session needs, chiefly the lookup that says which docs to check for a given code change. It exists
@@ -215,7 +215,8 @@ explanation in [docs/PRIVATE.md](docs/PRIVATE.md).
 
 `make test` runs every `scripts/tests/test-*.sh` through a plain bash runner, no framework and no
 extra formula to install. Nothing in the suite touches the real Homebrew or the real `$HOME`: each
-case is handed a throwaway one.
+case is handed a throwaway one. The one exception only reads: `test-leak-denylist.sh` takes its list
+from the real private repo.
 
 | File | What it pins down |
 |------|-------------------|
@@ -228,7 +229,7 @@ case is handed a throwaway one.
 | `test-leak-denylist.sh` | That no tracked file names anything in `leak-denylist`, a list of company and client names kept in the private repo so that listing them does not publish them. Skipped with a visible note when the private repo is absent |
 | `test-bash-guard.sh` | That the Bash hook lets `gh api` reads through, asks for every write, says what it writes, and stays out of everything else |
 | `test-rainbow-separator.sh` | That the line after each command fills the terminal in a single row, follows a resize, starts no program and uses the palette at half intensity |
-| `test-claude-settings.sh` | That `claude/settings.json` carries no `autoMode.environment`, which `/auto-mode-setup` fills with a description of a possibly private repo, and that every hook and status line command it names is a tracked, executable file `links.sh` links |
+| `test-claude-settings.sh` | That `claude/settings.json` carries no `autoMode.environment`, which `/auto-mode-setup` fills with a description of a possibly private repo, and that every hook and status line command it names is a tracked, executable file `links.sh` links. Also that this repo's `.claude/settings.json` asks before every `make` target that installs, links or touches the private repo |
 | `test-claude-settings-fix.sh` | That `claude-settings-fix` starts nothing while the link is intact, starts Claude in the repo when it is broken, and that the prompt carries the key diff (and no false diff for a copy that only changed format) |
 | `test-claude-settings-nudge.sh` | That the greeting's settings reminder stays quiet while the link is intact or there is no `settings.json`, speaks in one line when it is broken, keeps its pink rule and 🔗, and stays under 5 ms per call |
 | `test-statusline.sh` | The status line's project icon (the marker table's precedence, the one-level-down pass for frameworks and languages, and that a bare `Makefile` picks nothing), that the box's rows line up, that empty usage fields stay empty, that the context window and the effort level follow the model with no stray separator when one is missing, that the icons of the three rows stay in one column and the bars fill in proportion at any length, and where the context bar's zones start against the model's whole window |
@@ -623,7 +624,7 @@ A few things can't be symlinked and must be done by hand on a new machine. They 
    [Machine-private config](#️-machine-private-config-the-second-repo) below.
 5. **Connect Slack and Gmail in claude.ai.** Claude Code picks up the claude.ai connectors of the
    signed-in account, so they are set up there and not in this repo. `claude/settings.json` denies
-   every connector tool that speaks in your name (Slack messages, drafts, reactions, canvases,
+   every Slack and Gmail tool that speaks in your name (Slack messages, drafts, reactions, canvases,
    lists and their comments, new channels and file uploads, Gmail sends, replies and forwards), and leaves reading them allowed. The deny names the
    connector's tools, `mcp__claude_ai_<Service>__…`: a Slack plugin would expose the same actions
    under other names, which this list does not cover. The same list blocks the Linear tools that
