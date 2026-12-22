@@ -62,37 +62,11 @@ This repository contains my personal macOS development environment configuration
 - 💾 **iTerm2 backup**
     - Full export of preferences (profiles, colors, fonts), easily restorable.
 - 🤖 **Claude Code**
-    - Custom boxed two-column status line: a project icon, the folder, git branch and state, diff
-      stats, the model with its context window and effort level, a context bar with its zone tag, and
-      the 5-hour usage bar with its reset countdown. The effort, zone and clock icons share a column,
-      and both bars grow to reach it when the model row is longer.
-    - The context bar measures tokens against the model's whole window: fresh under 200K, warm
-      to 400K (the window Claude Code's `auto` auto-compaction is tuned to), heavy to 600K and
-      `compact!` beyond. `autoCompactWindow` is set to 1M in `settings.json`, so compacting is
-      a manual call and auto-compaction is only a safety net.
-    - The project icon comes from marker files in the repo root (framework, language, runtime or
-      build tool, falling back to a folder icon). Frameworks and languages are also looked for one
-      directory down, so a Symfony app in `app/` beats a root `tsconfig.json`.
-    - Granular permission rules: read-only git/gh commands are allowed, and the usual writes (commit,
-      push, rebase, clean, and changes to PRs, issues, runs and repos) ask first. Auto mode decides the rest.
-      `make` and `git branch` are allowed too, except `git branch -D` and `-f`, which ask in every
-      repo. Inside this repo only, `.claude/settings.json` adds an `ask` for the `make` targets that
-      install, link, change the shell or touch the private repo, so the global `make` allow keeps
-      working in other projects.
-      A prefix rule cannot tell a `gh api` read from a write, so `hooks/bash-guard.py` reads the
-      whole command and asks only for a method, body or GraphQL mutation that can write, with what
-      it writes and where in the question. If the hook itself fails it asks rather than letting the
-      command through. `rm` and `git reset` are left to auto mode.
-    - Defaults: auto mode, effort saved per model (`modelSettings`), Spanish responses, voice dictation, fullscreen TUI, and no AI attribution in commits/PRs, session link trailer included.
-    - The automatic session recap is off (`awaySummaryEnabled`), because it is generated outside the
-      hook pipeline and reaches the screen unprocessed. `/recap` still produces one on demand.
-    - Global instructions (`CLAUDE.md`), behaviour rules (`rules/`), hooks and settings all tracked in
-      `.dotfiles/claude/`, with a custom `statusline.sh`.
-    - `rules/narrow-tables.md` keeps tables narrow enough to read without scrolling sideways. In
-      fullscreen, Claude Code scrolls a wide table in a reply, but in the plan approval dialog it
-      still turns the table into a list when one cell needs more than 4 lines.
-    - `rules/pr-bodies.md` sets the look of pull request bodies: a summary box on top, an emoji per
-      section, coloured Mermaid diagrams and real output before prose.
+    - Global instructions, behaviour rules, hooks, settings and a custom status line, all tracked in
+      `claude/`.
+    - Read-only git and GitHub commands run without asking, the usual writes ask first.
+    - What the status line shows, what asks or is denied and why, and the defaults:
+      [docs/CLAUDE-CODE.md](docs/CLAUDE-CODE.md).
 - 🐙 **GitHub CLI (gh)**
     - GitHub command-line tool configured with SSH protocol.
 
@@ -122,6 +96,7 @@ This repository contains my personal macOS development environment configuration
     - [💻 iTerm2 Configuration (Theme, Colors & Profiles)](#-iterm2-configuration-theme-colors--profiles)
 - [💻 Setting up a new Mac](docs/NEW-MACHINE.md)
 - [📋 Color palette reference](docs/COLORS.md)
+- [🤖 Claude Code in detail](docs/CLAUDE-CODE.md)
 - [🍺 Homebrew maintenance in detail](docs/HOMEBREW.md)
 - [🗝️ The private repo in detail](docs/PRIVATE.md)
 - [🖱️ Pointer crossing between displays (Strait)](docs/STRAIT.md)
@@ -148,7 +123,7 @@ flowchart LR
         claude["claude/"]
         misc["gh"]
         scripts["scripts/<br/>install · links · doctor · lint<br/>colors-check · private-sync · private-files<br/>backup-check · tests · bin/ · strait/"]
-        docs["docs/<br/>COLORS.md · HOMEBREW.md · NEW-MACHINE.md<br/>PRIVATE.md · STRAIT.md"]
+        docs["docs/<br/>CLAUDE-CODE.md · COLORS.md · HOMEBREW.md<br/>NEW-MACHINE.md · PRIVATE.md · STRAIT.md"]
         iterm["iterm/<br/>com.googlecode.iterm2.plist"]
     end
     subgraph home["🏠 $HOME"]
@@ -624,14 +599,9 @@ A few things can't be symlinked and must be done by hand on a new machine. They 
    empty `0600` file). See [SSH Configuration](#-ssh-configuration-publicprivate-split) and
    [Machine-private config](#️-machine-private-config-the-second-repo) below.
 5. **Connect Slack and Gmail in claude.ai.** Claude Code picks up the claude.ai connectors of the
-   signed-in account, so they are set up there and not in this repo. `claude/settings.json` denies
-   every Slack and Gmail tool that speaks in your name (Slack messages, drafts, reactions, canvases,
-   lists and their comments, new channels and file uploads, Gmail sends, replies and forwards), and leaves reading them allowed. The deny names the
-   connector's tools, `mcp__claude_ai_<Service>__…`: a Slack plugin would expose the same actions
-   under other names, which this list does not cover. The same list blocks the Linear tools that
-   merge or approve a pull request and every one that deletes (`Delete*`). A connector can rename
-   its tools (Linear did in December 2026), and a deny with an old name blocks nothing without any
-   warning.
+   signed-in account, so they are set up there and not in this repo. Reading is allowed and the tools
+   that speak in your name are denied: see
+   [docs/CLAUDE-CODE.md](docs/CLAUDE-CODE.md#connectors).
 6. **Add the Context7 MCP server.** `claude/rules/context7.md` instructs Claude to fetch library docs
    through Context7, and that rule *is* symlinked, so without the server a new machine gets an
    instruction pointing at a tool that isn't there. MCP servers live in `~/.claude.json`, outside the
