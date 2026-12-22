@@ -69,6 +69,14 @@ assert_eq 1 "$RC"
 it "and names the hex"
 assert_contains "$OUT" "#123456"
 
+# The Tab menu's colours are fish_pager_color_*, a prefix of their own that the check
+# once left out.
+sed "/^set -g fish_pager_color_description /s/'#737994'/'#abcdef'/" \
+  "$DOTFILES/fish/conf.d/09-theme.fish" >"$CC_DIR/pager.fish"
+cc_env_run FISH_THEME="$CC_DIR/pager.fish"
+it "a pager hex missing from COLORS.md is caught too, and named"
+assert_eq "1 #abcdef" "$RC $(grep -o '#abcdef' <<<"$OUT")"
+
 sed 's/marker:84/marker:85/' "$DOTFILES/fish/conf.d/05-fzf.fish" >"$CC_DIR/fzf.fish"
 cc_env_run FZF_CONF="$CC_DIR/fzf.fish"
 it "an FZF --color string that no longer matches the quote in COLORS.md exits 1"

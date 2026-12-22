@@ -125,10 +125,10 @@ if [[ -f "$FISH_THEME" ]]; then
   missing=""
   while IFS= read -r hex; do
     grep -qi -- "#$hex" "$COLORS_DOC" || missing+="#$hex "
-  done < <(grep -E '^set -g fish_color_' "$FISH_THEME" | grep -oiE "[' #][0-9a-f]{6}'" |
+  done < <(grep -E '^set -g fish_(pager_)?color_' "$FISH_THEME" | grep -oiE "[' #][0-9a-f]{6}'" |
     grep -oiE '[0-9a-f]{6}' | tr 'A-F' 'a-f' | sort -u)
   if [[ -z "$missing" ]]; then
-    pass "every fish_color_ hex is documented"
+    pass "every fish theme hex is documented"
   else
     warn "09-theme.fish uses ${missing% }, not in COLORS.md"
   fi
