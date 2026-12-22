@@ -10,6 +10,13 @@
 - Check the project's `Makefile` first for common tasks (tests, migrations, fixtures, lint, etc.)
 - If the project has `docker-compose.yml`, tools (php, composer, node, etc.) run inside Docker, use `docker compose exec <service> <command>` instead of running binaries directly on the host
 
+## Commands I Have To Approve
+
+- I approve commands from the terminal, so I have to be able to read them. Run anything that asks
+  (`git commit`, `git push`, `gh pr`, a `gh api` write) in its own call, never chained to other work
+- In `rm`, write the literal path or `"${VAR:?}"/name`, never `$VAR/*`. Claude Code always stops to
+  ask about that form, since an empty variable would delete from the root
+
 ## Before Committing
 
 - Run tests, linter, and any relevant checks to ensure everything passes

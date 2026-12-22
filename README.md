@@ -77,17 +77,10 @@ This repository contains my personal macOS development environment configuration
       repo. Inside this repo only, `.claude/settings.json` adds an `ask` for the `make` targets that
       install, link, change the shell or touch the private repo, so the global `make` allow keeps
       working in other projects.
-      Where a prefix rule cannot tell safe from unsafe, `hooks/bash-guard.py` reads the whole
-      command: `gh api` asks only for a method, body or GraphQL mutation that can write, `git reset`
-      only for `--hard`, `--merge` or `--keep` (past global options such as `-C`), and `rm` only
-      for what would be lost for good: outside the temporary directories and not committed and
-      unchanged in git (untracked, ignored, modified, the repo root or `.git`), or behind a wrapper
-      such as `sudo`, `env` or `xargs`. The question names the target it is about.
-      A `$VAR` in an `rm` target counts when the command binds it exactly once, to a literal or
-      to other known variables, unconditionally or earlier in an unbroken `&&` chain. A `for`
-      over fixed words gives its variable each word inside the body. A `cd` counts while `&&`
-      holds or when its directory exists. Heredoc bodies are read as data rather than as
-      commands, and if the hook itself fails it asks rather than letting the command through.
+      A prefix rule cannot tell a `gh api` read from a write, so `hooks/bash-guard.py` reads the
+      whole command and asks only for a method, body or GraphQL mutation that can write, with what
+      it writes and where in the question. If the hook itself fails it asks rather than letting the
+      command through. `rm` and `git reset` are left to auto mode.
     - Defaults: auto mode, effort saved per model (`modelSettings`), Spanish responses, voice dictation, fullscreen TUI, and no AI attribution in commits/PRs, session link trailer included.
     - The automatic session recap is off (`awaySummaryEnabled`), because it is generated outside the
       hook pipeline and reaches the screen unprocessed. `/recap` still produces one on demand.
@@ -228,7 +221,7 @@ case is handed a throwaway one.
 | `test-private-sync.sh` | The secret screen, from both sides, that a refused push copies nothing, that an empty local file is never pushed over the repo's copy, and that the README's scope table and layout block name every file in the map |
 | `test-git-identity.sh` | That the public identity map and the README agree, row for row, and that no work address leaks in |
 | `test-leak-denylist.sh` | That no tracked file names anything in `leak-denylist`, a list of company and client names kept in the private repo so that listing them does not publish them. Skipped with a visible note when the private repo is absent |
-| `test-bash-guard.sh` | That the Bash hook lets safe commands through and asks for every write or deletion |
+| `test-bash-guard.sh` | That the Bash hook lets `gh api` reads through, asks for every write, says what it writes, and stays out of everything else |
 | `test-rainbow-separator.sh` | That the line after each command fills the terminal in a single row, follows a resize, starts no program and uses the palette at half intensity |
 | `test-claude-settings.sh` | That `claude/settings.json` carries no `autoMode.environment`, which `/auto-mode-setup` fills with a description of a possibly private repo, and that every hook and status line command it names is a tracked, executable file `links.sh` links |
 | `test-claude-settings-fix.sh` | That `claude-settings-fix` starts nothing while the link is intact, starts Claude in the repo when it is broken, and that the prompt carries the key diff (and no false diff for a copy that only changed format) |
