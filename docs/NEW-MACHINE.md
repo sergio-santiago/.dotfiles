@@ -84,14 +84,28 @@ recreated its directory can change, and the rule has to follow it.
 | MeetingBar | App Store |
 | Caffeine | [caffeine-app.net](https://www.caffeine-app.net/) |
 | Logi Options+ | [logitech.com](https://www.logitech.com/software/logi-options-plus.html) |
+| NoLive | [GitHub](https://github.com/syscl/NoLive), pinned to v26.12.12, see below |
+
+NoLive hides the pill macOS 27.3 shows in the menu bar while an app controls the pointer or the
+keyboard, as Strait does. It is very new and does not update itself, so it stays on the release whose
+code was read. Its README installs the latest one. This installs that release:
+
+```bash
+curl -fsSL https://github.com/syscl/NoLive/releases/download/v26.12.12/install.sh | NOLIVE_RELEASE_TAG=v26.12.12 sh
+```
+
+It also hides the warning for any new app that asks for that control, so look at the list in
+**Settings → Privacy & Security → Accessibility** now and then.
 
 **Depending on the job**
 
 | App | Where |
 |-----|-------|
-| Slack | App Store |
+| Slack | [slack.com](https://slack.com/downloads/mac) |
 | Linear | [linear.app](https://linear.app/) |
 | OpenIDEA | [openidea.sh](https://openidea.sh/), only when a job needs it. Updates itself. The tracked iTerm profile opens ⌘+clicked `path:line` in it |
+| OBS | [obsproject.com](https://obsproject.com/download) |
+| WireGuard | App Store |
 
 Chrome's web apps (YouTube Music, Calendar, Meet) come back on their own once Chrome sync is on.
 
