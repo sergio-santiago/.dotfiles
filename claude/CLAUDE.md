@@ -7,6 +7,8 @@
 
 ## Development Environment
 
+- A project's own `CLAUDE.md` or `AGENTS.md` wins over this section and over *Before Committing*.
+  What follows is the default for projects that say nothing
 - Check the project's `Makefile` first for common tasks (tests, migrations, fixtures, lint, etc.)
 - If the project has `docker-compose.yml`, tools (php, composer, node, etc.) run inside Docker, use `docker compose exec <service> <command>` instead of running binaries directly on the host
 
