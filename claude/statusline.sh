@@ -6,7 +6,7 @@
 #   Generates a responsive 2-column boxed statusline showing:
 #     Left column:  project icon + folder, git branch+status,
 #                   diff stats (+added / -deleted)
-#     Right column: AI model, context bar + zone tag,
+#     Right column: AI model + effort level, context bar + zone tag,
 #                   usage bar + reset time
 #
 #   Column widths auto-fit the longest cell on each side (responsive layout).
@@ -20,6 +20,7 @@
 #   JSON object matching Claude Code statusLine schema.
 #   Fields consumed (all native, no external trackers):
 #     .model.display_name                        → model name
+#     .effort.level                              → effort level, absent on models without one
 #     .workspace.current_dir  (fallback .cwd)    → folder
 #     .context_window.total_input_tokens         → context bar % (tokens in context)
 #     .context_window.context_window_size        → context bar % (the model's window)
@@ -46,7 +47,7 @@
 # Output:
 #   5-line table with ANSI colors:
 #     ╭──────────┬─────────────────────────╮
-#     │  folder │ 󰧑 Model                 │
+#     │  folder │ 󰧑 Model          󰪣 lvl  │
 #     │ 󰘬 branch │ ctx% context-bar 󰖙 zone │
 #     │ N+ 󰓢 -N  │ use% usage-bar 󱎫 reset  │
 #     ╰──────────┴─────────────────────────╯
@@ -72,6 +73,7 @@ readonly COLOR_ORANGE=$'\033[38;2;255;184;108m'   # Git special states
 readonly COLOR_GREEN=$'\033[38;2;68;243;115m'     # Added lines / fallback model
 readonly COLOR_PURPLE=$'\033[38;2;189;147;249m'   # Clock icon
 readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines
+readonly COLOR_CLAUDE=$'\033[38;2;215;119;87m'    # Effort level (close to the orange of Claude Code's menu)
 readonly COLOR_DIM=$'\033[38;2;108;108;108m'      # Placeholders, zero counts
 readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present
 readonly COLOR_BORDER_GRADIENT='170;170;170 70;70;70 170;170;170' # Box border, left to right: light grey, dark grey, light grey
@@ -105,6 +107,19 @@ readonly ICON_ZONE_FRESH='󰜗'
 readonly ICON_ZONE_WARM='󰖙'
 readonly ICON_ZONE_HEAVY='󱗗'
 readonly ICON_ZONE_COMPACT='󰚌'
+
+# A circle that fills with the level: a quarter, half, three quarters, almost
+# full, full. From the Material set, like the zone and clock icons it stacks on:
+# the plain Unicode circles of Claude Code's own menu are narrower, so the
+# column looked crooked, and its solid one outweighed the rest of the box.
+readonly ICON_EFFORT_LOW='󰪟'
+readonly ICON_EFFORT_MEDIUM='󰪡'
+readonly ICON_EFFORT_HIGH='󰪣'
+readonly ICON_EFFORT_XHIGH='󰪤'
+readonly ICON_EFFORT_MAX='󰪥'
+readonly ICON_EFFORT_OTHER='󰺕'
+
+readonly EFFORT_COLUMN=15 # Where the zone and clock icons start: "NN% " + 10-cell bar + space
 
 readonly MAX_BRANCH_LENGTH=40
 
@@ -615,6 +630,31 @@ PYEOF
 }
 
 ################################################################################
+# Build the effort tag that follows the model name: padding, icon and level
+# Prints nothing when the model has no effort level. The padding lines the icon
+# up with the ones below, or leaves one space when the name is too long for it.
+################################################################################
+build_effort_tag() {
+    local level="$1"
+    local model_width="$2"
+    [[ -z "$level" ]] && return
+
+    local icon
+    case "$level" in
+        low)    icon="$ICON_EFFORT_LOW" ;;
+        medium) icon="$ICON_EFFORT_MEDIUM" ;;
+        high)   icon="$ICON_EFFORT_HIGH" ;;
+        xhigh)  icon="$ICON_EFFORT_XHIGH" ;;
+        max)    icon="$ICON_EFFORT_MAX" ;;
+        *)      icon="$ICON_EFFORT_OTHER" ;;
+    esac
+
+    local pad=$(( EFFORT_COLUMN - model_width ))
+    (( pad < 1 )) && pad=1
+    printf '%*s%s%s %s%s' "$pad" '' "$COLOR_CLAUDE" "$icon" "$level" "$COLOR_RESET"
+}
+
+################################################################################
 # Build right-column cell #3: usage % + bar + reset time
 ################################################################################
 build_usage_cell() {
@@ -656,6 +696,7 @@ format_statusline() {
     local session_pct="$6"
     local session_reset="$7"
     local diff_stats="$8"
+    local effort_level="$9"
 
     local diff_added="${diff_stats%%:*}"
     local diff_deleted="${diff_stats#*:}"
@@ -687,6 +728,9 @@ format_statusline() {
         right_1=$(printf '%s%s %s%s' "$COLOR_GREEN" "$ICON_AI" "$model_name" "$COLOR_RESET")
     fi
 
+    # The icon and the space after it take 2 cells
+    right_1+=$(build_effort_tag "$effort_level" $(( 2 + ${#model_name} )))
+
     local context_bar percent_color
     context_bar=$(generate_context_bar "$percent_int")
     percent_color=$(get_percent_color "$percent_int")
@@ -716,22 +760,23 @@ main() {
     local input
     input=$(parse_input)
 
-    local json_output model_name current_dir folder_name context_percent session_pct session_reset
+    local json_output model_name current_dir folder_name context_percent effort_level session_pct session_reset
     json_output=$(echo "$input" | jq -r '
         (.context_window.context_window_size // 0) as $window
         | [
         .model.display_name // "Claude",
         .workspace.current_dir // .cwd // ".",
         (if $window > 0 then (.context_window.total_input_tokens // 0) * 100 / $window | round else 0 end),
+        .effort.level // "",
         .rate_limits.five_hour.used_percentage // "",
         .rate_limits.five_hour.resets_at // ""
     ] | @tsv')
-    # Split with parameter expansion rather than five `echo | cut` pipelines. This
-    # runs on every repaint, and those cost ten forks and 10.4 ms against 0.22 ms
+    # Split with parameter expansion rather than one `echo | cut` pipeline per
+    # field. This runs on every repaint, and those cost ten forks and 10.4 ms against 0.22 ms
     # here, measured over 20 renders. @tsv escapes any tab inside a value, so no
     # field can contain the separator and the split is exact.
     #
-    # Not `read -r a b c d e`: the last two fields are `// ""` and can be empty, and
+    # Not `read -r a b c d e f`: the last three fields are `// ""` and can be empty, and
     # IFS splitting collapses a run of trailing separators, which would leave
     # session_pct holding what session_reset should. Peeling one field at a time
     # keeps an empty field empty.
@@ -739,6 +784,7 @@ main() {
     model_name="${rest%%"$tab"*}";      rest="${rest#*"$tab"}"
     current_dir="${rest%%"$tab"*}";     rest="${rest#*"$tab"}"
     context_percent="${rest%%"$tab"*}"; rest="${rest#*"$tab"}"
+    effort_level="${rest%%"$tab"*}";    rest="${rest#*"$tab"}"
     session_pct="${rest%%"$tab"*}";     rest="${rest#*"$tab"}"
     session_reset="$rest"
     folder_name=$(basename "$current_dir")
@@ -752,7 +798,7 @@ main() {
     local diff_stats
     diff_stats=$(get_diff_stats "$current_dir")
 
-    format_statusline "$folder_name" "$lang_icon" "$git_info" "$model_name" "$context_percent" "$session_pct" "$session_reset" "$diff_stats"
+    format_statusline "$folder_name" "$lang_icon" "$git_info" "$model_name" "$context_percent" "$session_pct" "$session_reset" "$diff_stats" "$effort_level"
 }
 
 

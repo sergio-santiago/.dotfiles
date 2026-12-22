@@ -182,3 +182,40 @@ assert_contains "$(sl_context 120000 200000)" "compact!"
 
 it "no token count or window yet reads as empty, not as an error"
 assert_contains "$(sl_context null null)" "00%"
+
+# The effort level sits after the model name on row 2, over the zone and clock
+# icons of the rows below.
+sl_effort() { # model_name effort_json
+  printf '{"model":{"display_name":"%s"},"effort":%s,"workspace":{"current_dir":"%s"},"context_window":{"total_input_tokens":420000,"context_window_size":1000000},"rate_limits":{"five_hour":{"used_percentage":30,"resets_at":%s}}}' \
+    "$1" "$2" "$SL_SHORT" "$SL_RESET" |
+    env HOME="$SL_HOME" bash "$STATUSLINE" | sed $'s/\x1b\\[[0-9;]*m//g'
+}
+
+# Prints the column where the closing "<icon> <word>" of rows 2, 3 and 4 starts
+sl_tag_columns() {
+  python3 -c '
+import re, sys
+for line in sys.stdin.read().splitlines()[1:4]:
+    print(re.search(r"\S \S+ *│$", line).start())
+'
+}
+
+for level in low medium high xhigh max; do
+  it "effort $level: the level shows, over the zone and clock icons"
+  OUT="$(sl_effort "Opus 1.0" "{\"level\":\"$level\"}")"
+  assert_eq "$level 1" "$(sed -n 2p <<< "$OUT" | grep -ow "$level") $(sl_tag_columns <<< "$OUT" | sort -u | grep -c .)"
+done
+
+it "a level this script does not know still shows by name"
+assert_contains "$(sl_effort "Opus 1.0" '{"level":"ultra"}' | sed -n 2p)" " ultra "
+
+OUT="$(sl_effort "Opus 1.0" null)"
+it "a model with no effort level leaves the rest of its row empty"
+assert_eq "" "$(sed -n 2p <<< "$OUT" | sed 's/.*Opus 1\.0//; s/ //g; s/│//g')"
+
+it "and its usage row keeps its own value"
+assert_contains "$(sed -n 4p <<< "$OUT")" "30%"
+
+OUT="$(sl_effort "A model with a long name" '{"level":"high"}')"
+it "a long model name still shows the level, and the box stays closed"
+assert_eq "high 1" "$(sed -n 2p <<< "$OUT" | grep -ow high) $(sl_geometry <<< "$OUT" | sort -u | grep -c .)"

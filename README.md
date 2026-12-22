@@ -63,7 +63,7 @@ This repository contains my personal macOS development environment configuration
     - Full export of preferences (profiles, colors, fonts), easily restorable.
 - 🤖 **Claude Code**
     - Custom boxed two-column status line: a project icon, the folder, git branch and state, diff
-      stats, the model, a context bar with its zone tag, and the 5-hour usage bar.
+      stats, the model and its effort level, a context bar with its zone tag, and the 5-hour usage bar.
     - The context bar measures tokens against the model's whole window: fresh under 200K, warm
       to 400K (the window Claude Code's `auto` auto-compaction is tuned to), heavy to 600K and
       `compact!` beyond. `autoCompactWindow` is set to 1M in `settings.json`, so compacting is
@@ -231,7 +231,7 @@ case is handed a throwaway one.
 | `test-claude-settings.sh` | That `claude/settings.json` carries no `autoMode.environment`, which `/auto-mode-setup` fills with a description of a possibly private repo, and that every hook and status line command it names is a tracked, executable file `links.sh` links |
 | `test-claude-settings-fix.sh` | That `claude-settings-fix` starts nothing while the link is intact, starts Claude in the repo when it is broken, and that the prompt carries the key diff (and no false diff for a copy that only changed format) |
 | `test-claude-settings-nudge.sh` | That the greeting's settings reminder stays quiet while the link is intact or there is no `settings.json`, speaks in one line when it is broken, keeps its pink rule and 🔗, and stays under 5 ms per call |
-| `test-statusline.sh` | The status line's project icon (the marker table's precedence, the one-level-down pass for frameworks and languages, and that a bare `Makefile` picks nothing), that the box's rows line up, that empty usage fields stay empty, and where the context bar's zones start against the model's whole window |
+| `test-statusline.sh` | The status line's project icon (the marker table's precedence, the one-level-down pass for frameworks and languages, and that a bare `Makefile` picks nothing), that the box's rows line up, that empty usage fields stay empty, that the effort level shows in line with the icons below it, and where the context bar's zones start against the model's whole window |
 | `test-colors-check.sh` | That `colors-check.sh` exits 1 on a drifted Starship colour, a stale colour count or a stale copy of it, an unreadable core table, an undocumented fish theme hex, and FZF or statusline code that no longer matches its quote in `COLORS.md` |
 | `test-backup-check.sh` | That `make backup-check` exits 1 on every way work can still be only on the disk, one at a time against a baseline that passes, and that a `launchd` agent only warns |
 | `test-readme.sh` | That the README's lists which restate the tree still match it, in both directions: the Make targets table, the Tests table, the `conf.d` and `functions` lists, the load order diagram's numbers and the symlink table |
