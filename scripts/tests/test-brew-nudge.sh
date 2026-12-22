@@ -73,9 +73,9 @@ it "the reminder is a single line, so the greeting stays compact"
 assert_eq 1 "$(printf '%s\n' "$OUT" | grep -c .)"
 
 # The blank row is the whole point of printing the message in one place: it gives
-# the reminder a margin under the banner without hardcoding it in fish_greeting,
+# the reminder a margin above without hardcoding it in fish_greeting,
 # where it would show up even on the quiet paths.
-it "the reminder opens with a blank row, so it sits clear of the banner"
+it "the reminder opens with a blank row, so it does not stick to what is above"
 assert_eq "" "$(printf '%s\n' "$OUT" | head -1)"
 
 # The rule and the command colour are the two visual claims the README makes about

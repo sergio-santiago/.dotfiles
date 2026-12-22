@@ -7,7 +7,7 @@ This repository contains my personal macOS development environment configuration
       terminal palette.
     - Modular configuration with numbered conf.d files (00-99) for controlled load order.
     - Custom functions: `fish_greeting`, `fish_user_key_bindings`, `brew_nudge`, `claude_settings_nudge`, `claude-settings-fix`.
-    - Compact welcome banner with rainbow effect (`lolcat`) and fixed seed for consistent colors.
+    - No welcome banner: a new shell opens on the prompt, and the greeting only speaks when a reminder is due.
 - 🧾 **Aliases**
     - Well-structured and documented with practical usage examples, defined in `conf.d/08-aliases.fish`.
     - Includes smart aliases for modern tools: `l`/`ll` (eza), `v` (bat), `tree` (eza --tree), `c`/`c-yolo` (claude), plus `z`/`zi` from `07-zoxide.fish`...
@@ -491,8 +491,8 @@ A finished run is recorded in `~/.cache/brew-maintenance/last-run`, the only pla
 when maintenance last happened. Two surfaces read it:
 
 - **the fish greeting**, through `brew_nudge`, which prints one line once the last run is
-  7 days old or older, set off from the banner by a blank row and an orange `▌` rule in the
-  left margin. The body stays dim so it never competes with the banner, and `bm` is painted
+  7 days old or older, set off by a blank row and an orange `▌` rule in the left margin.
+  The body stays dim so it never competes with the prompt, and `bm` is painted
   cyan as the only actionable token. Two file reads and no subprocess: 0.24 ms against a
   215 ms login shell, measured on one Mac in August 2026 rather than guaranteed.
   `test-brew-nudge.sh` is what holds the line, at under 5 ms per call, and it compares the
@@ -710,7 +710,7 @@ The Fish shell configuration is fully modular and follows a numbered loading ord
 - `99-rainbow_separator.fish`: Rainbow command separator
 
 #### functions/ directory:
-- `fish_greeting.fish`: Compact welcome banner with lolcat rainbow
+- `fish_greeting.fish`: Runs the two reminders below, with no banner
 - `fish_user_key_bindings.fish`: Custom key bindings
 - `brew_nudge.fish`: Suggests `bm` when the last maintenance run is old enough
 - `claude_settings_nudge.fish`: One-line reminder in the greeting when `~/.claude/settings.json` is no longer linked to this repo, pointing at `claude-settings-fix`
