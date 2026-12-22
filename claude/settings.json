@@ -130,7 +130,6 @@
     "baseRef": "fresh"
   },
   "disableAgentView": true,
-  "syncClaudeAiSkills": false,
   "statusLine": {
     "type": "command",
     "command": "~/.claude/statusline.sh"
