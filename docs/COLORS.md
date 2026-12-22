@@ -145,6 +145,10 @@ these rather than adding any: `#FFB86C` (orange) for the `▌` rule, bright blac
 body, `#7FFFD4` (cyan) for the `bm` command. `test-brew-nudge.sh` compares the two hex
 values, so this pair cannot drift silently.
 
+The separator after each command, in `fish/conf.d/99-rainbow_separator.fish`, runs through
+the prompt's colours at half intensity: `#68D5FF`, `#44F373`, `#FFEC99`, `#FFB86C`,
+`#7FFFD4` and `#CCA5FF`. `test-rainbow-separator.sh` checks both ends of it.
+
 The settings link reminder, in `fish/functions/claude_settings_nudge.fish`, keeps the same
 shape and changes only what tells the two apart: `#FF6CD4` (pink) for its rule instead of
 orange, and 🔗 instead of 🍺. Body and command colours are the same as above, so every reminder

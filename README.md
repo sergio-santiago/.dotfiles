@@ -51,7 +51,7 @@ This repository contains my personal macOS development environment configuration
         - FZF (`05-fzf.fish` with synchronized color palette)
         - iTerm2 (ANSI colors + UI elements)
     - Includes a custom rainbow separator (`99-rainbow_separator.fish`) to visually divide command output from the next
-      prompt.
+      prompt: the prompt's colors at half intensity, drawn with fish builtins so it adds no wait.
     - All colors are optimized for pure black backgrounds as well as setups with subtle transparency and blurred effects, ensuring high contrast.
     - **📋 Full color palette documentation:** See [COLORS.md](docs/COLORS.md) for the complete 28-color palette with hex/RGB values and semantic usage across all tools.
 - 🔗 **Finicky**
@@ -228,6 +228,7 @@ case is handed a throwaway one.
 | `test-git-identity.sh` | That the public identity map and the README agree, row for row, and that no work address leaks in |
 | `test-leak-denylist.sh` | That no tracked file names anything in `leak-denylist`, a list of company and client names kept in the private repo so that listing them does not publish them. Skipped with a visible note when the private repo is absent |
 | `test-bash-guard.sh` | That the Bash hook lets safe commands through and asks for every write or deletion |
+| `test-rainbow-separator.sh` | That the line after each command fills the terminal in a single row, follows a resize, starts no program and uses the palette at half intensity |
 | `test-claude-settings.sh` | That `claude/settings.json` carries no `autoMode.environment`, which `/auto-mode-setup` fills with a description of a possibly private repo, and that every hook and status line command it names is a tracked, executable file `links.sh` links |
 | `test-claude-settings-fix.sh` | That `claude-settings-fix` starts nothing while the link is intact, starts Claude in the repo when it is broken, and that the prompt carries the key diff (and no false diff for a copy that only changed format) |
 | `test-claude-settings-nudge.sh` | That the greeting's settings reminder stays quiet while the link is intact or there is no `settings.json`, speaks in one line when it is broken, keeps its pink rule and 🔗, and stays under 5 ms per call |
@@ -403,7 +404,7 @@ This will install:
 - **gh**: GitHub CLI tool
 - **hyperfine**: command-line benchmarking, for timing shell startup and hooks with warmup and statistics
 - **jq**: JSON processor for command line
-- **lolcat**: rainbow coloring for terminal output
+- **lolcat**: rainbow coloring for terminal output, used for the model name in the Claude Code status line
 - **micro**: lightweight terminal text editor
 - **mole**: deep clean and optimize macOS
 - **nomicswitch**: pins the audio input to the built-in mic so AirPods never take it over. Runs as a `brew services` agent, from the `marks-zyz/tap` tap
