@@ -4,9 +4,10 @@ How I want the body of a pull request to look. This sets the look, not the secti
 on the task (a bug needs its cause and its fix, a one-line change does not need three diagrams).
 
 - **Readable with no context.** Open with a single box, before any heading: a GitHub alert
-  `> [!TIP]` that starts with «**En pocas palabras:**», the problem and the solution without
-  jargon. A second paragraph in the same box says who notices the change and when. Link the task
-  right below it. No other box next to it
+  `> [!TIP]` with the problem and the solution, without jargon. No label in front («En pocas
+  palabras:», «Resumen:»): the light bulb already says it is the summary. A second paragraph in
+  the same box says who notices the change and when. Link the task right below it. No other box
+  next to it
 - **An emoji on every section heading**, a different one each time within the same PR
 - **Show before telling.** The real output, a before and after (`diff` block), a diagram or a
   table, whichever explains that part best. Short paragraphs around them, never a wall of text
