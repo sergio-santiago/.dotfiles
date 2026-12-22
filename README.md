@@ -323,12 +323,15 @@ make brew
 This will install:
 
 #### 🛠️ CLI tools
+- **age**: simple file encryption
 - **bat**: `cat` clone with syntax highlighting
 - **eza**: improved `ls` with colors and icons
 - **fd**: fast and user-friendly alternative to `find`
+- **ffmpeg**: records, converts and streams audio and video
 - **fish**: friendly interactive shell
 - **fzf**: fuzzy finder for the terminal
 - **gh**: GitHub CLI tool
+- **gitleaks**: looks for secrets in git repos, history included
 - **hyperfine**: command-line benchmarking, for timing shell startup and hooks with warmup and statistics
 - **jq**: JSON processor for command line
 - **lolcat**: rainbow coloring for terminal output, used for the model name in the Claude Code status line
@@ -338,16 +341,20 @@ This will install:
 - **poppler**: PDF rendering library
 - **shellcheck**: static analysis for shell scripts, catches quoting and logic bugs before they run
 - **starship**: fast and customizable prompt
+- **tmux**: terminal multiplexer
+- **whisper.cpp**: speech to text, offline (`whisper-cli`)
 - **zoxide**: smarter `cd` command with jump history
 
 #### 💻 Apps (casks)
+- **1password-cli**: 1Password from the terminal (`op`)
 - **Finicky**: control which browser/profile opens links
 - **Fira Code Nerd Font**: a developer-friendly font with ligatures and Nerd Font icons
 - **noTunes**: stops Music from opening when headphones or a Bluetooth device connect
 
-Only these three, because none updates itself, so Homebrew is what keeps them current. Every
-other app has its own updater or comes from the App Store, where a cask would only add a version
-record that drifts. Those are installed by hand, listed with their links in
+The first one is a command line tool that Homebrew ships as a cask. The other three are the only apps
+here, because none updates itself, so Homebrew is what keeps them current. Every other app
+has its own updater or comes from the App Store, where a cask would only add a version record that
+drifts. Those are installed by hand, listed with their links in
 [docs/NEW-MACHINE.md](docs/NEW-MACHINE.md#4-apps-installed-by-hand).
 
 > Only what this repo's own configuration uses, or a tool used directly, belongs here. A project's

@@ -31,8 +31,8 @@ Exit 0 means every action succeeded, whatever doctor had to say.
 ## Casks that update themselves
 
 Some casks carry their own updaters, so Homebrew's receipt records the version *it* installed rather
-than the one now on disk. Reported, and left alone on purpose. None of the casks in the `Brewfile` is
-one of these. The example is from when `iterm2` was still installed as a cask:
+than the one now on disk. Reported, and left alone on purpose. None of the casks in the `Brewfile`
+is one of these. The example is from when `iterm2` was still installed as a cask:
 
 ```
 Casks with their own updater, left alone:

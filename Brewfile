@@ -6,12 +6,15 @@
 tap "marks-zyz/tap"
 
 # --- CLI tools ---
+brew "age"                      # file encryption
 brew "bat"                      # cat clone with syntax highlighting
 brew "eza"                      # improved ls with icons and colors
 brew "fd"                       # fast and user-friendly find
+brew "ffmpeg"                   # audio and video conversion
 brew "fish"                     # friendly interactive shell
 brew "fzf"                      # fuzzy finder for the terminal
 brew "gh"                       # GitHub CLI tool
+brew "gitleaks"                 # looks for secrets in git repos
 brew "hyperfine"                # command-line benchmarking (shell startup, hooks)
 brew "jq"                       # JSON processor
 brew "lolcat"                   # rainbow coloring for terminal output
@@ -21,7 +24,12 @@ brew "marks-zyz/tap/nomicswitch", restart_service: :changed # keep AirPods off t
 brew "poppler"                  # PDF rendering library
 brew "shellcheck"               # static analysis for shell scripts
 brew "starship"                 # fast and customizable prompt
+brew "tmux"                     # terminal multiplexer
+brew "whisper.cpp"              # local speech to text
 brew "zoxide"                   # smarter cd command with jump history
+
+# --- Command line casks ---
+cask "1password-cli"            # 1Password from the terminal (op)
 
 # --- Casks (no updater of their own) ---
 cask "finicky"                  # control which browser/profile opens links

@@ -37,9 +37,10 @@ head() { printf "\n%s%s%s\n" "$BOLD" "$1" "$RESET"; }
 # ── Required CLI tools ──────────────────────────────────────────────────────
 head "🛠️  CLI tools (from Brewfile)"
 # One entry per formula the Brewfile declares, named by the binary it provides:
-# poppler's is pdftotext, every other name matches its formula. A formula absent
-# from here gets installed by `make brew` and then never checked again.
-REQUIRED=(bat eza fd fish fzf gh hyperfine jq lolcat micro mole nomicswitch pdftotext shellcheck starship zoxide)
+# poppler's is pdftotext, whisper.cpp's is whisper-cli, and every other name matches
+# its formula. A formula absent from here gets installed by `make brew` and then
+# never checked again.
+REQUIRED=(age bat eza fd ffmpeg fish fzf gh gitleaks hyperfine jq lolcat micro mole nomicswitch pdftotext shellcheck starship tmux whisper-cli zoxide)
 for bin in "${REQUIRED[@]}"; do
   if command -v "$bin" >/dev/null 2>&1; then
     pass "$bin"
