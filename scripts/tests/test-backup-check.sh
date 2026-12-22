@@ -43,9 +43,6 @@ fresh_backup_home() {
   mkdir -p "$(dirname "$RPROJ")" "$CASE_HOME/.config/backup-check"
   pushed_repo "$RPROJ"
   printf '# personal\n~/Projects/personal/*\n' >"$CASE_HOME/.config/backup-check/repos"
-  # The list is itself a mapped private file, so a passing baseline has it pushed.
-  mkdir -p "$RPRIV/backup-check" && cp "$CASE_HOME/.config/backup-check/repos" "$RPRIV/backup-check/"
-  git -C "$RPRIV" add -A && git -C "$RPRIV" commit -q -m list && git -C "$RPRIV" push -q
 }
 
 backup_run() { # check|snapshot
