@@ -124,7 +124,7 @@ flowchart LR
         claude["claude/"]
         misc["gh"]
         scripts["scripts/<br/>install · links · doctor · lint<br/>colors-check · private-sync · private-files<br/>backup-check · tests · bin/ · strait/"]
-        docs["docs/<br/>CLAUDE-CODE.md · COLORS.md · HOMEBREW.md<br/>NEW-MACHINE.md · PRIVATE.md · STRAIT.md<br/>TESTS.md"]
+        docs["docs/<br/>CLAUDE#8209;CODE.md<br/>COLORS.md<br/>HOMEBREW.md<br/>NEW#8209;MACHINE.md<br/>PRIVATE.md<br/>STRAIT.md<br/>TESTS.md"]
         iterm["iterm/<br/>com.googlecode.iterm2.plist"]
     end
     subgraph home["🏠 $HOME"]
@@ -146,6 +146,9 @@ flowchart LR
     claude --> dotclaude
     scripts --> localbin
     iterm -.->|"read by iTerm2, not symlinked"| app["💻 iTerm2"]
+    app ~~~ gap["....."]
+    classDef hidden fill:none,stroke:none,color:transparent
+    class gap hidden
 ```
 
 `scripts/` and `docs/` hold tooling and reference rather than configuration, so nothing in them is
