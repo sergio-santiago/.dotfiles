@@ -1,4 +1,4 @@
-# Identity for personal projects (loaded via includeIf for ~/Projects/personal/, ~/.dotfiles
+# Identity for personal projects (loaded via includeIf for ~/Projects/Personal/, ~/.dotfiles
 # and ~/.dotfiles-private). There is no default address, so this file is what they get.
 # SSH signing key and name are inherited from the main config.
 [user]

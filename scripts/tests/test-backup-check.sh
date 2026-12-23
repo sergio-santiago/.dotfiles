@@ -34,7 +34,7 @@ slug() { printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g'; }
 fresh_backup_home() {
   CASE_HOME="$(cd "$(mktemp -d "$SCRATCH/backup.XXXXXX")" && pwd -P)"
   RDOT="$CASE_HOME/.dotfiles"; RPRIV="$CASE_HOME/.dotfiles-private"
-  RPROJ="$CASE_HOME/Projects/personal/one"
+  RPROJ="$CASE_HOME/Projects/Personal/one"
   pushed_repo "$RDOT"
   mkdir -p "$RDOT/scripts"
   cp "$DOTFILES/scripts/backup-check.sh" "$DOTFILES/scripts/private-files.sh" "$RDOT/scripts/"
@@ -42,7 +42,7 @@ fresh_backup_home() {
   pushed_repo "$RPRIV"
   mkdir -p "$(dirname "$RPROJ")" "$CASE_HOME/.config/backup-check"
   pushed_repo "$RPROJ"
-  printf '# personal\n~/Projects/personal/*\n' >"$CASE_HOME/.config/backup-check/repos"
+  printf '# personal\n~/Projects/Personal/*\n' >"$CASE_HOME/.config/backup-check/repos"
 }
 
 backup_run() { # check|snapshot
@@ -76,14 +76,14 @@ assert_eq "0" "$RC"
 it "and it says so"
 assert_contains "$OUT" "nothing found that lives only on this disk"
 it "it checks the repos in the private list, globs included"
-assert_contains "$OUT" "~/Projects/personal/one"
+assert_contains "$OUT" "~/Projects/Personal/one"
 
 # ── Each way of failing, on its own ─────────────────────────────────────────
 fresh_backup_home; printf 'y\n' >"$RPROJ/file"; backup_run check
 it "an uncommitted change fails the check"
 assert_eq "1" "$RC"
 it "and names the repo and the count"
-assert_contains "$OUT" "~/Projects/personal/one: 1 uncommitted change(s)"
+assert_contains "$OUT" "~/Projects/Personal/one: 1 uncommitted change(s)"
 
 fresh_backup_home; printf 'y\n' >"$RPROJ/file"; git -C "$RPROJ" commit -qam local; backup_run check
 it "a commit on no remote fails the check"
@@ -108,7 +108,7 @@ assert_contains "$OUT" "no remote"
 it "  and exits 1"
 assert_eq "1" "$RC"
 
-fresh_backup_home; mkdir -p "$CASE_HOME/Projects/personal/plain"; backup_run check
+fresh_backup_home; mkdir -p "$CASE_HOME/Projects/Personal/plain"; backup_run check
 it "a listed folder that is not a git repo fails, since nothing in it is backed up"
 assert_contains "$OUT" "is not a git repository"
 it "  and exits 1"

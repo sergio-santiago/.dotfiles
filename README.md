@@ -249,7 +249,7 @@ flowchart TD
     start(["git commit in repo X"]) --> base["Base identity<br/>name: Sergio Santiago<br/>no email<br/>signingkey: ssh-ed25519 …"]
     base --> q{"repo path?"}
     q -->|"a work directory"| w["~/.config/git/config.private<br/>(private repo) → work address"]
-    q -->|"~/Projects/personal/*<br/>~/.dotfiles<br/>~/.dotfiles-private"| p["config-personal<br/>→ @gmail.com"]
+    q -->|"~/Projects/Personal/*<br/>~/.dotfiles<br/>~/.dotfiles-private"| p["config-personal<br/>→ @gmail.com"]
     q -->|"anywhere else"| d["no address<br/>→ git refuses to commit"]
     w --> sign["Sign with 1Password SSH key"]
     p --> sign
@@ -493,7 +493,7 @@ chsh -s /opt/homebrew/bin/fish
 
 | Repo location | Identity file | Email |
 |---------------|---------------|-------|
-| `~/Projects/personal/…`, `~/.dotfiles`, `~/.dotfiles-private` | `git/config-personal` | `@gmail.com` |
+| `~/Projects/Personal/…`, `~/.dotfiles`, `~/.dotfiles-private` | `git/config-personal` | `@gmail.com` |
 | each work directory | `~/.config/git/config.private` | the work address |
 | anywhere else | none | git refuses to commit |
 
