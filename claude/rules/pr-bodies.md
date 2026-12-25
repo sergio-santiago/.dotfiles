@@ -20,7 +20,9 @@ on the task (a bug needs its cause and its fix, a one-line change does not need 
   the others
 - **A map and a reading guide when the PR has many connected pieces** (a new entity, several
   layers, more than about 10 production files). Not for a fix or a small change
-  - Map: one Mermaid diagram of the pieces grouped by layer, and how they connect
+  - Map: one Mermaid diagram of the pieces. Each group is a real folder (context and layer), with
+    legacy code in its own group. Each box says what it does and its class name. Number the flows,
+    and label each arrow with what it does. From later PRs, only what starts or continues a flow
   - Guide: a table in reading order with the piece (linked to its line with
     `blob/<sha>/<path>#L<line>`), its role and its key point. Say how many files hold the
     logic, and which ones can be skimmed
