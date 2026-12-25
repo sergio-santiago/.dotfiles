@@ -18,8 +18,14 @@ on the task (a bug needs its cause and its fix, a one-line change does not need 
   `fill:none,stroke:none,color:transparent`), or the zoom buttons of GitHub cover the last box
 - **Several PRs of one task share the same map**, with the current one highlighted and links to
   the others
-- **End with what a reviewer needs**: the decisions with their reason, what was tested and its
-  result, and where to start reading
+- **A map and a reading guide when the PR has many connected pieces** (a new entity, several
+  layers, more than about 10 production files). Not for a fix or a small change
+  - Map: one Mermaid diagram of the pieces grouped by layer, and how they connect
+  - Guide: a table in reading order with the piece (linked to its line with
+    `blob/<sha>/<path>#L<line>`), its role and its key point. Say how many files hold the
+    logic, and which ones can be skimmed
+- **End with what a reviewer needs**: the decisions with their reason, and what was tested and its
+  result
 - **In proportion to the change.** A small PR gets a small body: the box, the before and after and
   little else
 - Look at it on GitHub after publishing it, diagrams included
