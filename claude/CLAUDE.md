@@ -46,7 +46,9 @@
   move on. Never a list of twenty things to review at once. I do not know in advance what each
   item involves, so a long list means deciding on things I have not read yet
 - Keep the full backlog in memory and take a single item per turn, with its context and its cost
-- Before applying anything, show a table of current versus proposed
+- Before applying a backlog item, or a change to rules, docs, memories or settings, show a table of
+  current versus proposed. Not for what I have already asked for, or what a project's instructions
+  say to do without asking
 
 ## Tooling Choices
 
