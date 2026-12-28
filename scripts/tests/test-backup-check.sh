@@ -12,6 +12,9 @@
 # its own, against a baseline that passes.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 # A git identity in the environment: HOME is redirected, so git would find no
 # user.name and every commit here would fail for an unrelated reason.
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid \

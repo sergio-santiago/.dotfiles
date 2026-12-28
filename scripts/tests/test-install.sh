@@ -12,6 +12,9 @@
 # because it would be trusted.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 INSTALL="$DOTFILES/scripts/install.sh"
 
 # The expected link count comes from the map itself, not from a literal. Hardcoded,

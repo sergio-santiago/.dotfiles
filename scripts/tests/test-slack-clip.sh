@@ -8,6 +8,9 @@
 # runs from main(). The file has no .py extension, hence the explicit loader.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 SLACK_CLIP="$DOTFILES/scripts/bin/slack-clip"
 
 clip_convert() { # to_html|to_plain, message on stdin

@@ -13,6 +13,9 @@
 # matching would fail here rather than pass the real file by accident.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 SETTINGS="$DOTFILES/claude/settings.json"
 
 # Prints the number of autoMode.environment entries, 0 when the key is absent.

@@ -8,6 +8,9 @@
 # settings.json is only read, never written.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 if ! command -v fish >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
   it "fish and jq are installed (skipping the settings-fix tests without them)"
   _bad "fish or jq not found"

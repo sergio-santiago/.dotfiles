@@ -17,6 +17,9 @@
 # and the next push would carry it without ever having said so.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 SYNC="$DOTFILES/scripts/private-sync.sh"
 
 # A git identity in the environment rather than in a config file: HOME is

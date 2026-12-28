@@ -8,6 +8,9 @@
 # too.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 GUARD="$DOTFILES/claude/hooks/bash-guard.py"
 
 # Prints allow, ask, or "-" when the hook stays out of the decision.

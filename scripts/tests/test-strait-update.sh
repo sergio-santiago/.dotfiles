@@ -12,6 +12,9 @@
 # and signs with a keychain created inside the case directory, never the user's.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 SU="$DOTFILES/scripts/bin/strait-update"
 CASE_DIR=""
 

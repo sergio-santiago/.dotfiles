@@ -15,6 +15,9 @@
 # empty outdated list, so the suite never reaches the real Homebrew or the network.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 DOCTOR="$DOTFILES/scripts/doctor.sh"
 BREWFILE="$DOTFILES/Brewfile"
 

@@ -12,6 +12,10 @@
 #   it. Tests never touch the real Homebrew: they run against a fake `brew` on a
 #   temporary PATH.
 #
+#   Each test file starts with a line that stops it when $SCRATCH is missing, so
+#   running one by itself cannot write to real paths. The runner refuses a file
+#   without that line.
+#
 # Usage:
 #   ./scripts/tests/run.sh   |   make test
 #   ./scripts/tests/run.sh test-brew-maintenance.sh   (one file)
@@ -75,6 +79,8 @@ fi
 
 for file in "${FILES[@]}"; do
   [[ -r "$file" ]] || { printf "no such test file: %s\n" "$file" >&2; exit 2; }
+  grep -q '^: "${SCRATCH:?' "$file" ||
+    { printf "%s: missing the line that stops it outside this runner, copy it from any other test\n" "$file" >&2; exit 2; }
   printf "\n%s%s%s\n" "$BOLD" "$(basename "$file")" "$RESET"
   # shellcheck source=/dev/null
   source "$file"

@@ -8,6 +8,9 @@
 # negative: that self-updating casks are reported and never upgraded.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 BM="$DOTFILES/scripts/bin/brew-maintenance"
 CASE_DIR=""
 

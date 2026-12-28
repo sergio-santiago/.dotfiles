@@ -14,6 +14,9 @@
 # External links are left out, so the suite never needs the network.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 # Prints "doc: link" for each broken link, then "N checked".
 broken_links() { # root doc...
   python3 -I - "$@" <<'PYEOF'

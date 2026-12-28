@@ -16,6 +16,9 @@
 # One claim is not a list: that nothing in fish/ writes a universal variable.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 README="$DOTFILES/README.md"
 
 # Lines under the heading that matches $1, up to the next heading of any level.

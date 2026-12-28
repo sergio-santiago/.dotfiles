@@ -6,6 +6,9 @@
 # link, a plain file, a link elsewhere or missing. The repo copy is only read.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 if ! command -v fish >/dev/null 2>&1; then
   it "fish is installed (skipping the settings nudge tests without it)"
   _bad "fish not found"

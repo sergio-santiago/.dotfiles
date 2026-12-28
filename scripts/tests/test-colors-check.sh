@@ -7,6 +7,9 @@
 # `make colors-check` would already be failing on main.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 COLORS_CHECK="$DOTFILES/scripts/colors-check.sh"
 
 colors_run() { # starship doc

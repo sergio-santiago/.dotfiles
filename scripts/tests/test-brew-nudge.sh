@@ -8,6 +8,9 @@
 # actually last ran on this machine.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 if ! command -v fish >/dev/null 2>&1; then
   it "fish is installed (skipping the nudge tests without it)"
   _bad "fish not found"

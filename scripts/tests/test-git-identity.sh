@@ -20,6 +20,9 @@
 # comparison is on the domain.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 GITCFG="$DOTFILES/git/config"
 GITREADME="$DOTFILES/README.md"
 

@@ -5,6 +5,10 @@ extra formula to install. Nothing in the suite touches the real Homebrew or the 
 case is handed a throwaway one. The one exception only reads: `test-leak-denylist.sh` takes its list
 from the real private repo.
 
+One file goes through the runner too: `./scripts/tests/run.sh test-doctor.sh`. A test file started by itself
+stops at its first line, because without the runner's scratch directory its cases would write to real
+paths. The runner refuses a file without that line.
+
 | File | What it pins down |
 |------|-------------------|
 | `test-brew-maintenance.sh` | The action/report split, against a fake `brew` that logs every call |

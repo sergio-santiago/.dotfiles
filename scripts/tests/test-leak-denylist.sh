@@ -13,6 +13,9 @@
 # the word, so the output is safe to paste anywhere.
 ################################################################################
 
+# Alone, without the runner's scratch directory, a case would write to real paths.
+: "${SCRATCH:?run it with scripts/tests/run.sh}"
+
 DENYLIST="${DOTFILES_PRIVATE:-$HOME/.dotfiles-private}/leak-denylist"
 
 # Prints "path (denylist line N)" for every tracked file of a repo that contains
