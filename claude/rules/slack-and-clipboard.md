@@ -26,7 +26,11 @@ In either kind, anything that has a URL (a task, a PR, an issue, a doc, a dashbo
 with a short, readable text, never a bare URL. For PRs, the conventional-commit prefix of their
 title reads well as the link text (`fix: date format in the invoice PDF`).
 
-## Prompts for another session
+## Other text to paste
 
-When I ask for (or you give me) a prompt to open the next session, show it and also copy it to
-the clipboard as plain text with `pbcopy`, without being asked.
+Copy it without being asked, with the command that fits where it goes:
+
+- **An editor with formatting that does not read markdown** (a form or a web tool): `slack-clip`.
+  It has no headings, use a bold line instead
+- **A place that reads markdown** (Linear, GitHub), a command, or a prompt to open the next
+  session: `pbcopy`. Show the prompt too

@@ -73,7 +73,7 @@ pipeline and reaches the screen unprocessed. `/recap` still produces one on dema
   and the look of the body (a summary box on top, a red one when it must not be merged, an emoji per
   section, screenshots of visible changes, coloured Mermaid diagrams and real output before prose).
 - `rules/slack-and-clipboard.md` covers messages to paste into Slack, copied with `slack-clip`, and
-  prompts for another session.
+  which command copies any other text: `slack-clip` or `pbcopy`, by whether the place reads markdown.
 
 Library questions go to the Context7 MCP server. It has no rule here, because it sends Claude its own
 instructions. It has to be added by hand: see [NEW-MACHINE.md](NEW-MACHINE.md), step 5.
