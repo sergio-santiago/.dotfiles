@@ -14,7 +14,7 @@ Person-private counts too, not only machine-private: a function whose name, path
 description says what you are working on belongs on the private side even with no secret
 in it.
 
-**The trap, and it has already caught one agent.** `~/.config/fish/functions` is a symlink
+**The trap.** `~/.config/fish/functions` is a symlink
 *into this repo*, so a file written there is inside the public repo no matter how it got
 there, and `git status` shows it as untracked rather than as a problem. Writing to
 `~/.config/...` is not the same as writing outside the repo. Private fish functions go in
@@ -31,10 +31,9 @@ Whole directories: `~/.claude/rules`, `~/.claude/hooks`, `~/.config/fish/conf.d`
 
 ## Documentation drift is this repo's recurring defect
 
-Docs here go stale faster than anything else, and the reason is structural rather than a
-lack of care. Most facts in the README are duplicated from code, and a global "review the
-docs before committing" rule is too vague to act on, which is why it has already failed
-here more than once.
+Docs here go stale faster than anything else, because most facts in the README are
+duplicated from code, and a global "review the docs before committing" rule is too vague to
+act on.
 
 Two mechanisms, and they split the work by whether a machine can check the claim.
 
@@ -53,7 +52,7 @@ failing test rather than a thing to remember. These already exist:
 | `test-doc-links.sh` | every relative link in the README, this file and `docs/` against the files and headings it points at. External links are not checked |
 | `test-slack-clip.sh` | the promises in `slack-clip`'s own header about what Slack needs |
 | `test-git-identity.sh` | the README's git identity table against `git/config` and its `config-*` files, by domain, `git/allowed_signers` against `user.signingkey`, plus no stray address in the public repo |
-| `test-leak-denylist.sh` | every tracked file against the names in the private repo's `leak-denylist`, the guard for the employer rule above. Add a name there, never here |
+| `test-leak-denylist.sh` | every tracked file against the names in the private repo's `leak-denylist`, the guard for *This repo is public*. Add a name there, never here |
 | `test-brew-nudge.sh` | the two visual claims `docs/HOMEBREW.md` makes about the reminder: the `▌` rule and its orange/cyan colours. Also its default of 7 days, against `brew_nudge.fish` and `doctor.sh` |
 | `colors-check.sh` | Starship's declared colours against `docs/COLORS.md`, its total count and every copy of it in the prose, the fish theme's hexes, and the FZF and statusline code `COLORS.md` quotes. `test-colors-check.sh` proves it fails on drift |
 
@@ -93,7 +92,7 @@ This is deliberately a lookup and not an instruction to re-read the README.
 Some numbers in the docs are point-in-time measurements, not invariants. Do not "correct"
 them from a measurement taken inside an agent session: this environment inherits exported
 variables from the launching shell, so a naive timing here is not what a real terminal
-sees. This has already produced one wrong "fix" in this repo's history.
+sees.
 
 Currently marked as measured rather than guaranteed:
 
@@ -105,7 +104,7 @@ Prefer deleting an unmaintainable number over inventing a fresh one.
 
 ## Before committing
 
-Run all four. They are fast and they are the repo's own contract:
+Run all four. They are the repo's own contract:
 
 ```sh
 make test          # the suite
