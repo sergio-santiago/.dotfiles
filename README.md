@@ -315,9 +315,9 @@ for you. The sections below explain each piece in detail.
 ### 📦 Install dependencies with Brewfile
 
 Development environment is reproducible with [Homebrew](https://brew.sh) and a `Brewfile`.  
-Run the following command to install CLI tools and apps. It trusts the one formula the Brewfile
-takes from a third-party tap (`marks-zyz/tap/nomicswitch`) first, since Homebrew refuses untrusted
-tap formulae:
+Run the following command to install CLI tools and apps. It first trusts the formula and the cask the
+Brewfile takes from third-party taps (`marks-zyz/tap/nomicswitch` and `syscl/tap/nolive`), since
+Homebrew refuses untrusted ones:
 
 ```bash
 make brew
@@ -352,9 +352,10 @@ This will install:
 - **1password-cli**: 1Password from the terminal (`op`)
 - **Finicky**: control which browser/profile opens links
 - **Fira Code Nerd Font**: a developer-friendly font with ligatures and Nerd Font icons
+- **NoLive**: hides the menu bar pill macOS shows while an app controls the pointer or the keyboard, from the `syscl/tap` tap
 - **noTunes**: stops Music from opening when headphones or a Bluetooth device connect
 
-The first one is a command line tool that Homebrew ships as a cask. The other three are the only apps
+The first one is a command line tool that Homebrew ships as a cask. The other four are the only apps
 here, because none updates itself, so Homebrew is what keeps them current. Every other app
 has its own updater or comes from the App Store, where a cask would only add a version record that
 drifts. Those are installed by hand, listed with their links in

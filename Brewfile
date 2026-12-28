@@ -4,6 +4,7 @@
 
 # --- Taps ---
 tap "marks-zyz/tap"
+tap "syscl/tap"
 
 # --- CLI tools ---
 brew "age"                      # file encryption
@@ -34,4 +35,5 @@ cask "1password-cli"            # 1Password from the terminal (op)
 # --- Casks (no updater of their own) ---
 cask "finicky"                  # control which browser/profile opens links
 cask "font-fira-code-nerd-font" # developer font with Nerd Font icons
+cask "syscl/tap/nolive"         # hide the menu bar pill of apps that control the Mac
 cask "notunes"                  # stop Music opening when headphones connect

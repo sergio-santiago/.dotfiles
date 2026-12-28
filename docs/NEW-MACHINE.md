@@ -51,8 +51,8 @@ On a first machine, with no copy to restore, write your SSH hosts in `~/.ssh/con
 ## 4. Apps installed by hand
 
 These carry their own updater or come from the App Store, so Homebrew would only add a stale
-version record on top. The few apps that do **not** update themselves (Finicky, the Nerd Font, noTunes)
-are in the `Brewfile` instead and arrived with `make install`.
+version record on top. The few apps that do **not** update themselves (Finicky, the Nerd Font, NoLive,
+noTunes) are in the `Brewfile` instead and arrived with `make install`.
 
 **Needed by this repo's configuration**
 
@@ -84,14 +84,15 @@ recreated its directory can change, and the rule has to follow it.
 | MeetingBar | App Store |
 | Caffeine | [caffeine-app.net](https://www.caffeine-app.net/) |
 | Logi Options+ | [logitech.com](https://www.logitech.com/software/logi-options-plus.html) |
-| NoLive | [GitHub](https://github.com/syscl/NoLive), pinned to v26.12.12, see below |
 
-NoLive hides the pill macOS 27.3 shows in the menu bar while an app controls the pointer or the
-keyboard, as Strait does. It is very new and does not update itself, so it stays on the release whose
-code was read. Its README installs the latest one. This installs that release:
+[NoLive](https://github.com/syscl/NoLive) hides the pill macOS 27.3 shows in the menu bar while an app
+controls the pointer or the keyboard, as Strait does. The `Brewfile` installs it, but it has to be
+started and given access to two settings files once:
 
 ```bash
-curl -fsSL https://github.com/syscl/NoLive/releases/download/v26.12.12/install.sh | NOLIVE_RELEASE_TAG=v26.12.12 sh
+nolive install   # start it now and at login
+nolive grant     # approve the two prompts
+nolive status    # everything should read granted and running
 ```
 
 It also hides the warning for any new app that asks for that control, so look at the list in

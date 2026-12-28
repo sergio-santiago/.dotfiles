@@ -24,10 +24,12 @@ install: brew link ## Full setup on a new machine: install packages + symlink co
 brew: ## Install all packages/apps from the Brewfile
 	@command -v brew >/dev/null 2>&1 \
 		|| { echo "brew not found. Install Homebrew first: https://brew.sh"; exit 1; }
-	@# Homebrew refuses formulae from third-party taps until trusted. Trust the one
-	@# formula the Brewfile takes from a tap, not the whole tap
+	@# Homebrew refuses formulae and casks from third-party taps until trusted. Trust
+	@# the one item the Brewfile takes from each tap, not the whole tap
 	brew tap marks-zyz/tap
 	brew trust --formula marks-zyz/tap/nomicswitch
+	brew tap syscl/tap
+	brew trust --cask syscl/tap/nolive
 	brew bundle --file "$(DOTFILES)/Brewfile"
 
 link: ## Symlink configs into ~/.config, ~/.claude, ~/.ssh, ~/.local/bin (idempotent, backs up existing)
