@@ -46,8 +46,10 @@ the question. If the hook itself fails it asks rather than letting the command t
 Claude Code picks up the claude.ai connectors of the signed-in account, so they are set up there and
 not in this repo. `claude/settings.json` denies every Slack and Gmail tool that speaks in your name
 (Slack messages, drafts, reactions, canvases, lists and their comments, new channels and file uploads,
-Gmail sends, replies and forwards), and leaves reading them allowed. The same list blocks the Linear
-tools that merge or approve a pull request and every one that deletes (`Delete*`).
+Gmail sends, replies and forwards), and leaves reading them allowed. Google Calendar is read-only too:
+creating, changing, deleting and answering events are denied. The same list blocks the Linear tools
+that merge or approve a pull request, the one that posts comments (it signs them "via MCP"), and every
+one that deletes (`Delete*`).
 
 Two limits of that list:
 

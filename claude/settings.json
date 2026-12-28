@@ -78,7 +78,12 @@
       "mcp__claude_ai_Linear__MergePullRequest",
       "mcp__claude_ai_Linear__EnablePullRequestAutoMerge",
       "mcp__claude_ai_Linear__SubmitPullRequestReview",
-      "mcp__claude_ai_Linear__Delete*"
+      "mcp__claude_ai_Linear__Delete*",
+      "mcp__claude_ai_Linear__PostComment",
+      "mcp__claude_ai_Google_Calendar__create_event",
+      "mcp__claude_ai_Google_Calendar__update_event",
+      "mcp__claude_ai_Google_Calendar__delete_event",
+      "mcp__claude_ai_Google_Calendar__respond_to_event"
     ],
     "ask": [
       "Bash(git commit:*)",
