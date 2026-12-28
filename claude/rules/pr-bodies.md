@@ -58,4 +58,9 @@ task (a bug needs its cause and its fix, a one-line change does not need three d
   little else
 - Look at it on GitHub after publishing it, diagrams and screenshots included
 
-If the repository has its own format or language for PRs, that one wins.
+## When the repository has its own way
+
+- A format or language that is **written down** wins: a template, or a rule in its instructions
+- So does a detail with a function, like the version in the title, inside my format
+- What its other PRs look like does not count. The exception is a project outside my team, such as
+  open source: there I am a guest, so follow their look
