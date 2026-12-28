@@ -122,8 +122,8 @@ claude mcp add --scope user --transport http context7 https://mcp.context7.com/m
 ```
 
 The second command adds the Context7 MCP server. MCP servers live in `~/.claude.json`, outside the
-repo, but `claude/rules/context7.md`, which tells Claude to look up library docs there, *is* symlinked:
-without the server, a new machine gets an instruction pointing at a tool that isn't there.
+repo, so nothing here brings it back. It gives Claude current library docs, and tells it when to look
+them up.
 
 Slack and Gmail come from the claude.ai connectors of the signed-in account: connect them there.
 `claude/settings.json` denies their tools that send anything in your name, see
