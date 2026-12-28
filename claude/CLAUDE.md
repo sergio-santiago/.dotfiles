@@ -53,8 +53,3 @@
 - Hard constraint for anything in my own setup: free, no payment, no limits, no API keys.
   Quota-limited free tiers count as limited
 - Lead with self-hosted, offline or free options. Do not offer a paid one as an equal candidate
-
-## General Conventions
-
-- PRs: title in English, description/body in Spanish. No test plan section unless asked.
-  What was already tested, with its result, does go in. The look is in `rules/pr-bodies.md`

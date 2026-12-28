@@ -1,7 +1,9 @@
-# PR bodies
+# Pull requests
 
-How I want the body of a pull request to look. This sets the look, not the sections: those depend
-on the task (a bug needs its cause and its fix, a one-line change does not need three diagrams).
+Title in English, body in Spanish. No test plan section unless I ask for it.
+
+The rest is how I want the body to look. This sets the look, not the sections: those depend on the
+task (a bug needs its cause and its fix, a one-line change does not need three diagrams).
 
 - **Readable with no context.** Open with a single box, before any heading: a GitHub alert
   `> [!TIP]` with the problem and the solution, without jargon. No label in front («En pocas
