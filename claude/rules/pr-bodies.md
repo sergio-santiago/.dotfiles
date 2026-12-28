@@ -24,9 +24,9 @@ on the task (a bug needs its cause and its fix, a one-line change does not need 
   - Uploaded as GitHub attachments, never committed to the repository. When the screen changes
     later, take them again
 - **Mermaid diagrams with colours that mean something**, through `classDef` with fill, stroke and
-  text colour so they read in light and dark: orange for what the PR adds, grey for what was there,
-  blue for information or for another PR of the task, green and red for what goes through and what
-  stops. Short labels
+  text colour so they read in light and dark: orange for what the PR adds or changes, grey for what
+  was there, blue for information or for another PR of the task, green and red for what goes through
+  and what stops. Short labels, and one line under each diagram saying what its colours mean
 - In a left-to-right diagram, end with an invisible node (`X ~~~ Z["....."]`, class with
   `fill:none,stroke:none,color:transparent`), or the zoom buttons of GitHub cover the last box
 - **Several PRs of one task share the same map of those PRs**, with the current one highlighted and
@@ -38,8 +38,11 @@ on the task (a bug needs its cause and its fix, a one-line change does not need 
     does. From later PRs, only what starts or continues a flow
   - Flows: when there are several, a table of them goes before the map. Each flow has a number and
     a colour, the same in the table (🟢 ①), in the label of the box where it starts and in its
-    arrows. The fill of a box still says only whether it is new, was there or comes from another
-    PR, so in a map with flows green and red are never a fill
+    arrows. Every arrow label starts with the number (`① saves`), so the map reads without colours
+  - Flow colours, in this order: 🟢 `#2e9e4f`, 🟣 `#a05cd6`, 🟡 `#a87b00`, set with `linkStyle`. They
+    are seen in light and dark. Never red, it looks like an error. More than three flows: two maps
+  - The fill of a box still says only whether it is new, was there or comes from another PR, so in a
+    map with flows green and red are never a fill
   - Guide: a table in reading order with the piece (linked to its line with
     `blob/<sha>/<path>#L<line>`), its role and its key point. Say how many files hold the
     logic, and which ones can be skimmed
