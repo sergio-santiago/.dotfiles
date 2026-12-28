@@ -37,6 +37,7 @@
   and the like as a lone label). It is a literal translation of "What" and reads oddly. Name the
   thing in the column or section instead: «Prueba», «Cambio», «Archivo», «Riesgo», «Alcance». This
   covers chat replies, PRs, Linear, docs, notes and artifacts
+- Start with the answer and stop when the point is made
 - Avoid filler and stock phrases: rhetorical triplets, "not just X but Y", "it's worth noting", padded
   openers, and closing every answer with an offer to do more
 
