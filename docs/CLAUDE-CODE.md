@@ -70,7 +70,7 @@ pipeline and reaches the screen unprocessed. `/recap` still produces one on dema
   fullscreen, Claude Code scrolls a wide table in a reply, but in the plan approval dialog it still
   turns the table into a list when one cell needs more than 4 lines.
 - `rules/pr-bodies.md` sets the look of pull request bodies: a summary box on top, an emoji per
-  section, coloured Mermaid diagrams and real output before prose.
+  section, screenshots of visible changes, coloured Mermaid diagrams and real output before prose.
 - `rules/slack-and-clipboard.md` covers messages to paste into Slack, copied with `slack-clip`, and
   prompts for another session.
 - `rules/context7.md` sends library questions to the Context7 MCP server, which has to be added by hand:

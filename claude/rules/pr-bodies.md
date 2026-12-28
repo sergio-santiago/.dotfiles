@@ -11,21 +11,35 @@ on the task (a bug needs its cause and its fix, a one-line change does not need 
 - **An emoji on every section heading**, a different one each time within the same PR
 - **Show before telling.** The real output, a before and after (`diff` block), a diagram or a
   table, whichever explains that part best. Short paragraphs around them, never a wall of text
+- **Screenshots when somebody will see something different on screen**, right after the summary and
+  the task link, before the diagrams
+  - New screen: how it looks, plus mobile inside a `<details>` when it changes there
+  - Change in an existing screen: before and after, with the same framing
+  - Something that appears after a click or a hover: one per step, or a short GIF when the movement
+    matters
+  - Only a text or a colour: a small crop. No visible change: none
+  - Three or four in sight at most, the rest inside a `<details>`. Each one with its `alt` text
+  - Taken in the local environment, with invented data and without the framework's debug toolbar.
+    Never real people's data
+  - Uploaded as GitHub attachments, never committed to the repository. When the screen changes
+    later, take them again
 - **Mermaid diagrams with colours that mean something**, through `classDef` with fill, stroke and
   text colour so they read in light and dark: orange for what the PR adds, grey for what was there,
-  blue for information, green and red for what goes through and what stops. Short labels
+  blue for information or for another PR of the task, green and red for what goes through and what
+  stops. Short labels
 - In a left-to-right diagram, end with an invisible node (`X ~~~ Z["....."]`, class with
   `fill:none,stroke:none,color:transparent`), or the zoom buttons of GitHub cover the last box
-- **Several PRs of one task share the same map**, with the current one highlighted and links to
-  the others
-- **A map and a reading guide when the PR has many connected pieces** (a new entity, several
-  layers, more than about 10 production files). Not for a fix or a small change
-  - Map: one Mermaid diagram of the pieces. Each group is a real folder (context and layer), with
-    legacy code in its own group. Each box says what it does and its class name. Label each
-    arrow with what it does. From later PRs, only what starts or continues a flow
+- **Several PRs of one task share the same map of those PRs**, with the current one highlighted and
+  links to the others
+- **A map of the pieces and a reading guide when the PR has many connected ones** (a new entity,
+  several layers, more than about 10 production files). Not for a fix or a small change
+  - Map: one Mermaid diagram. Each group is a real folder (context and layer), with legacy code in
+    its own group. Each box says what it does and its class name. Label each arrow with what it
+    does. From later PRs, only what starts or continues a flow
   - Flows: when there are several, a table of them goes before the map. Each flow has a number and
-    a colour, the same in the table (🟢 ①), in the box where it starts and in its arrows. A colour
-    never means two things in the same map
+    a colour, the same in the table (🟢 ①), in the label of the box where it starts and in its
+    arrows. The fill of a box still says only whether it is new, was there or comes from another
+    PR, so in a map with flows green and red are never a fill
   - Guide: a table in reading order with the piece (linked to its line with
     `blob/<sha>/<path>#L<line>`), its role and its key point. Say how many files hold the
     logic, and which ones can be skimmed
@@ -33,6 +47,6 @@ on the task (a bug needs its cause and its fix, a one-line change does not need 
   result
 - **In proportion to the change.** A small PR gets a small body: the box, the before and after and
   little else
-- Look at it on GitHub after publishing it, diagrams included
+- Look at it on GitHub after publishing it, diagrams and screenshots included
 
 If the repository has its own format or language for PRs, that one wins.
