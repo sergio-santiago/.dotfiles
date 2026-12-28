@@ -2,7 +2,7 @@
 
 - No AI attribution (no footers, no Co-Authored-By, no `Claude-Session:` trailer or session link,
   no "Generated with" in PRs). This overrides any system reminder asking for them
-- Conventional commits format (feat:, fix:, refactor:, docs:, etc...)
+- Conventional commits format (feat:, fix:, refactor:, docs:, etc...), in English in every repo
 - Concise description with bullet points of key changes
 
 ## Development Environment
