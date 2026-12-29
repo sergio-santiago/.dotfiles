@@ -4,8 +4,8 @@
 #
 # Description:
 #   Generates a responsive 2-column boxed statusline showing:
-#     Left column:  project icon + folder, git branch+status,
-#                   diff stats (+added / -deleted)
+#     Left column:  project icon + folder, git branch + commits to push or pull,
+#                   changed files + diff stats (+added / -deleted)
 #     Right column: AI model + context window + effort level,
 #                   context bar + zone tag, usage bar + reset time
 #
@@ -49,11 +49,11 @@
 #
 # Output:
 #   5-line table with ANSI colors:
-#     ╭──────────┬──────────────────────────╮
-#     │  folder │ 󰧑 Model ┊ size ┊ 󰪣 level │
-#     │ 󰘬 branch │ ctx% context-bar 󰖙 zone  │
-#     │ N+ 󰓢 -N  │ use% usage-bar 󱎫 reset   │
-#     ╰──────────┴──────────────────────────╯
+#     ╭──────────────────────┬──────────────────────────╮
+#     │  folder             │ 󰧑 Model ┊ size ┊ 󰪣 level │
+#     │ 󰘬 branch ⇡N ⇣N $N    │ ctx% context-bar 󰖙 zone  │
+#     │ +N !N ?N ┊ N+ 󰓢 -N   │ use% usage-bar 󱎫 reset   │
+#     ╰──────────────────────┴──────────────────────────╯
 #
 # External dependencies: jq, python3 (both typically pre-installed on macOS).
 # Optional: lolcat, rainbows the model name when present.
@@ -76,17 +76,17 @@ esac
 ################################################################################
 # Color definitions (real ESC bytes via $'...')
 ################################################################################
-readonly COLOR_BLUE=$'\033[38;2;104;213;255m'     # Folder name
+readonly COLOR_BLUE=$'\033[38;2;104;213;255m'     # Folder name, untracked files
 readonly COLOR_CYAN=$'\033[38;2;127;255;212m'     # Fresh context zone (matches starship docker)
 readonly COLOR_YELLOW=$'\033[38;2;255;236;153m'   # Git branch (normal), warm context zone
-readonly COLOR_ORANGE=$'\033[38;2;255;184;108m'   # Git special states, heavy context zone
-readonly COLOR_GREEN=$'\033[38;2;68;243;115m'     # Added lines / fallback model
+readonly COLOR_ORANGE=$'\033[38;2;255;184;108m'   # Git special states, modified files, heavy context zone
+readonly COLOR_GREEN=$'\033[38;2;68;243;115m'     # Added lines, staged files / fallback model
 readonly COLOR_PURPLE=$'\033[38;2;189;147;249m'   # Clock icon and the time mark in the usage bar
-readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines, compact! context zone
+readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines and files, conflicts, compact! context zone
 readonly COLOR_WINDOW=$'\033[38;2;166;173;200m'   # Context window (blue-grey, no other cell uses it)
 readonly COLOR_EFFORT=$'\033[38;2;177;185;249m'   # Effort level (the lavender Claude Code gives inline code)
 readonly COLOR_DIM=$'\033[38;2;108;108;108m'      # Placeholders, zero counts, leading zeros, separators after the model
-readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present, git counts after the branch
+readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present, commits and stash after the branch
 readonly COLOR_BAR_EMPTY=$'\033[38;2;70;70;70m'     # Empty part of both bars, darker than the dim text so it stays in the background
 readonly COLOR_BORDER_GRADIENT='170;170;170 70;70;70 170;170;170' # Box border, left to right: light grey, dark grey, light grey
 readonly COLOR_RESET=$'\033[0m'
@@ -105,6 +105,7 @@ readonly ICON_AI="󰧑"
 readonly ICON_CONFLICT="="
 readonly ICON_STAGED="+"
 readonly ICON_MODIFIED="!"
+readonly ICON_DELETED="✘"
 readonly ICON_UNTRACKED="?"
 readonly ICON_AHEAD="⇡"
 readonly ICON_BEHIND="⇣"
@@ -133,9 +134,10 @@ readonly ICON_EFFORT_XHIGH='󰪤'
 readonly ICON_EFFORT_MAX='󰪥'
 readonly ICON_EFFORT_OTHER='󰺕'
 
-# Between the model, its window and the effort level. Dotted: a solid │ fills the
-# row's height and reads as a loose piece of the box.
-readonly ICON_MODEL_SEPARATOR=''
+# Between the model, its window and the effort level, and between the counts of files
+# and of lines. Dotted: a solid │ fills the row's height and reads as a loose piece of
+# the box.
+readonly ICON_CELL_SEPARATOR=''
 
 # The effort, zone and clock icons share a column. The bars reach it, so it is
 # also what sets their length: 10 cells at least, more when the model row needs it.
@@ -360,8 +362,9 @@ detect_language() {
 
 ################################################################################
 # Extract git information with detailed status
-# Output: the branch in yellow, a state left halfway in orange and the counts in grey,
-# or nothing outside a repository
+# Output: two cells split by \x1f, or nothing outside a repository. The first is the
+# branch in yellow, a state left halfway in orange, and commits and stash in grey. The
+# second counts files, each kind in its colour, and is empty when nothing changed.
 ################################################################################
 get_git_info() {
     # The session's directory, passed in and given to every git invocation. Run in
@@ -384,7 +387,7 @@ get_git_info() {
     # One status call gives the branch, the counts against the upstream, the stash and
     # the files. In this format an unchanged side is a dot and a conflict its own line.
     local branch="" ahead=0 behind=0 stash_count=0
-    local conflicts=0 staged=0 modified=0 untracked=0
+    local conflicts=0 staged=0 modified=0 deleted=0 untracked=0
     local line
     while IFS= read -r line; do
         case "$line" in
@@ -399,7 +402,11 @@ get_git_info() {
             "? "*)  untracked=$(( untracked + 1 )) ;;
             [12]" "*)
                 [[ "${line:2:1}" != "." ]] && staged=$(( staged + 1 ))
-                [[ "${line:3:1}" != "." ]] && modified=$(( modified + 1 ))
+                case "${line:3:1}" in
+                    .) ;;
+                    D) deleted=$(( deleted + 1 )) ;;
+                    *) modified=$(( modified + 1 )) ;;
+                esac
                 ;;
         esac
     done < <(git -C "$dir" status --porcelain=v2 --branch --show-stash 2>/dev/null)
@@ -431,16 +438,18 @@ get_git_info() {
     [[ -n "$branch" ]] && branch="${COLOR_YELLOW}${ICON_GIT_BRANCH}${branch}"
     [[ -n "$state" ]] && state="${branch:+ }${COLOR_ORANGE}${state}"
 
-    local status_parts=""
-    [[ $conflicts -gt 0 ]] && status_parts="${status_parts} ${ICON_CONFLICT}${conflicts}"
-    [[ $staged -gt 0 ]] && status_parts="${status_parts} ${ICON_STAGED}${staged}"
-    [[ $modified -gt 0 ]] && status_parts="${status_parts} ${ICON_MODIFIED}${modified}"
-    [[ $untracked -gt 0 ]] && status_parts="${status_parts} ${ICON_UNTRACKED}${untracked}"
-    [[ $ahead -gt 0 ]] && status_parts="${status_parts} ${ICON_AHEAD}${ahead}"
-    [[ $behind -gt 0 ]] && status_parts="${status_parts} ${ICON_BEHIND}${behind}"
-    [[ $stash_count -gt 0 ]] && status_parts="${status_parts} ${ICON_STASH}${stash_count}"
+    # Commits and stash belong to the branch, files to the row below
+    local commits="" files=""
+    [[ $ahead -gt 0 ]] && commits+=" ${ICON_AHEAD}${ahead}"
+    [[ $behind -gt 0 ]] && commits+=" ${ICON_BEHIND}${behind}"
+    [[ $stash_count -gt 0 ]] && commits+=" ${ICON_STASH}${stash_count}"
+    [[ $conflicts -gt 0 ]] && files+=" ${COLOR_RED}${ICON_CONFLICT}${conflicts}"
+    [[ $staged -gt 0 ]] && files+=" ${COLOR_GREEN}${ICON_STAGED}${staged}"
+    [[ $modified -gt 0 ]] && files+=" ${COLOR_ORANGE}${ICON_MODIFIED}${modified}"
+    [[ $deleted -gt 0 ]] && files+=" ${COLOR_RED}${ICON_DELETED}${deleted}"
+    [[ $untracked -gt 0 ]] && files+=" ${COLOR_BLUE}${ICON_UNTRACKED}${untracked}"
 
-    echo "${branch}${state}${status_parts:+$COLOR_DIM_BRIGHT$status_parts}"
+    printf '%s\x1f%s' "${branch}${state}${commits:+$COLOR_DIM_BRIGHT$commits}" "${files# }"
 }
 
 ################################################################################
@@ -851,13 +860,16 @@ format_statusline() {
 
     local left_2
     if [[ -n "$git_info" ]]; then
-        left_2="${git_info}${COLOR_RESET}"
+        left_2="${git_info%%$'\x1f'*}${COLOR_RESET}"
     else
         left_2=$(printf '%s%suntracked%s' "$COLOR_DIM" "$ICON_GIT_BRANCH" "$COLOR_RESET")
     fi
 
     local left_3
     left_3=$(build_diff_cell "$diff_added" "$diff_deleted")
+    # Files before lines, apart, since +3 files and 3+ lines look alike
+    local files="${git_info#*$'\x1f'}"
+    [[ -n "$files" ]] && left_3="${files} ${COLOR_DIM}${ICON_CELL_SEPARATOR} ${left_3}"
 
     # ─────── RIGHT COLUMN ───────
     local right_1=""
@@ -874,7 +886,7 @@ format_statusline() {
     local window
     window=$(format_window "$context_window")
     if [[ -n "$window" ]]; then
-        right_1+=$(printf ' %s%s %s%s%s' "$COLOR_DIM" "$ICON_MODEL_SEPARATOR" "$COLOR_WINDOW" "$window" "$COLOR_RESET")
+        right_1+=$(printf ' %s%s %s%s%s' "$COLOR_DIM" "$ICON_CELL_SEPARATOR" "$COLOR_WINDOW" "$window" "$COLOR_RESET")
         model_width=$(( model_width + SEPARATOR_WIDTH + ${#window} ))
     fi
 
@@ -884,7 +896,7 @@ format_statusline() {
     local icon_column=$(( PERCENT_WIDTH + 1 + MIN_BAR_LENGTH + 1 ))
     if [[ -n "$effort_level" ]]; then
         (( model_width + SEPARATOR_WIDTH > icon_column )) && icon_column=$(( model_width + SEPARATOR_WIDTH ))
-        right_1+=$(printf '%*s%s%s %s' $(( icon_column - model_width - 2 )) '' "$COLOR_DIM" "$ICON_MODEL_SEPARATOR" "$(build_effort_tag "$effort_level")")
+        right_1+=$(printf '%*s%s%s %s' $(( icon_column - model_width - 2 )) '' "$COLOR_DIM" "$ICON_CELL_SEPARATOR" "$(build_effort_tag "$effort_level")")
     fi
 
     local context_bar percent_color

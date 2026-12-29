@@ -362,8 +362,8 @@ SL_GIT="$(mktemp -d "$SCRATCH/statusline-git.XXXXXX")"
   sl_fork cherry; git -C cherry cherry-pick other
   sl_fork revert; echo Z > revert/f; git -C revert commit -qam 4; git -C revert revert HEAD~1
   sl_fork rebase; git -C rebase checkout -q other; git -C rebase rebase main
-  sl_repo files; echo 1 > files/g; echo 1 > files/h; git -C files add g h; git -C files commit -qm 2
-  echo 2 >> files/g; git -C files add g; echo 3 >> files/g; echo 2 >> files/h; echo n > files/new
+  sl_repo files; for f in g h i; do echo 1 > "files/$f"; done; git -C files add .; git -C files commit -qm 2
+  echo 2 >> files/g; git -C files add g; echo 3 >> files/g; echo 2 >> files/h; echo n > files/new; rm files/i
   sl_repo intent; echo n > intent/new; git -C intent add -N new
   sl_repo type; rm type/f; ln -s /tmp type/f
   sl_repo stash; echo c >> stash/f; git -C stash stash; echo d >> stash/f; git -C stash stash
@@ -377,30 +377,30 @@ SL_GIT="$(mktemp -d "$SCRATCH/statusline-git.XXXXXX")"
   sl_repo "$(printf 'cafe\xcc\x81')"
 ) > /dev/null 2>&1
 
-# "<repo>=<branch cell> / <added>:<deleted>", the glyphs printed as an O
+# "<repo>=<branch cell> / <files> / <added>:<deleted>", the glyphs printed as an O
 SL_GIT_GOT="$(cd "$SL_BAIT" && GIT_CONFIG_GLOBAL=/dev/null bash -c '
   source "$1"; shift
   for d in "$@"; do info="$(get_git_info "$d")"; printf "%s=%s / %s\n" "$(basename "$d")" "$info" "$(get_diff_stats "$d")"; done
 ' _ "$STATUSLINE" "$SL_GIT"/* | python3 -c '
 import re, sys
-print(re.sub("[\ue000-\uf8ff\U000f0000-\U0010fffd]", "O", re.sub(r"\x1b\[[0-9;]*m", "", sys.stdin.read())))')"
+print(re.sub("[\ue000-\uf8ff\U000f0000-\U0010fffd]", "O", re.sub(r"\x1b\[[0-9;]*m", "", sys.stdin.read()).replace("\x1f", " / ")))')"
 
 SL_GIT_CASES=(
-  "clean|O main / 0:0"
+  "clean|O main /  / 0:0"
   "none| / 0:0"
-  "unborn|O main +1 / 2:0"
-  "detached|O DETACHED / 0:0"
-  "merge|O main O MERGING =1 / 4:0"
-  "cherry|O main O CHERRY-PICK =1 / 4:0"
-  "revert|O main O REVERTING =1 / 5:0"
-  "rebase|O REBASING =1 / 4:0"
-  "files|O main +1 !2 ?1 / 3:0"
-  "intent|O main !1 / 1:0"
-  "type|O main !1 / 1:2"
-  "stash|O main \$2 / 0:0"
-  "ahead|O main ⇡2 ⇣1 / 0:0"
-  "long|O feature/a-branch-name-well-over-forty-c… / 0:0"
-  "worktree|O feature/wt / 0:0"
+  "unborn|O main / +1 / 2:0"
+  "detached|O DETACHED /  / 0:0"
+  "merge|O main O MERGING / =1 / 4:0"
+  "cherry|O main O CHERRY-PICK / =1 / 4:0"
+  "revert|O main O REVERTING / =1 / 5:0"
+  "rebase|O REBASING / =1 / 4:0"
+  "files|O main / +1 !2 ✘1 ?1 / 3:1"
+  "intent|O main / !1 / 1:0"
+  "type|O main / !1 / 1:2"
+  "stash|O main \$2 /  / 0:0"
+  "ahead|O main ⇡2 ⇣1 /  / 0:0"
+  "long|O feature/a-branch-name-well-over-forty-c… /  / 0:0"
+  "worktree|O feature/wt /  / 0:0"
 )
 for entry in "${SL_GIT_CASES[@]}"; do
   IFS="|" read -r name want <<< "$entry"
@@ -408,9 +408,22 @@ for entry in "${SL_GIT_CASES[@]}"; do
   assert_eq "$want" "$(sed -n "s/^$name=//p" <<< "$SL_GIT_GOT")"
 done
 
-it "the branch is yellow, a state left halfway orange and the counts grey"
+it "the branch is yellow, a state left halfway orange and its conflicts red"
 assert_eq "yes" "$(GIT_CONFIG_GLOBAL=/dev/null bash -c 'source "$1"
-  [[ "$(get_git_info "$2")" == "$COLOR_YELLOW$ICON_GIT_BRANCH"main" $COLOR_ORANGE$ICON_GIT_MERGING MERGING$COLOR_DIM_BRIGHT =1" ]] && echo yes' _ "$STATUSLINE" "$SL_GIT/merge")"
+  [[ "$(get_git_info "$2")" == "$COLOR_YELLOW$ICON_GIT_BRANCH"main" $COLOR_ORANGE$ICON_GIT_MERGING MERGING"$'\''\x1f'\''"$COLOR_RED=1" ]] && echo yes' _ "$STATUSLINE" "$SL_GIT/merge")"
+
+# Row 4 up to the middle divider, with the dotted separator as a ┊ and the arrows as an X
+sl_changes() {
+  sl_render "$1" 70000 '{}' | python3 -c '
+import re, sys
+cell = sys.stdin.read().splitlines()[3].split("│")[1].strip()
+print(re.sub("[\U000f0000-\U0010fffd]", "X", cell).replace("\ue621", "┊"))'
+}
+it "changed files go before the lines, with a separator between them"
+assert_eq "+1 !2 ✘1 ?1 ┊ 3+ X -1" "$(sl_changes "$SL_GIT/files")"
+
+it "with no changed files, or no repository, only the lines are left"
+assert_eq "0+ X -0,0+ X -0" "$(sl_changes "$SL_GIT/clean"),$(sl_changes "$SL_GIT/none")"
 
 it "a render leaves the index of the repository alone"
 touch -t 203001010000 "$SL_GIT/clean/f"

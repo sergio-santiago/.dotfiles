@@ -12,9 +12,18 @@ state, diff stats, the model with its context window and effort level, a context
 and the 5-hour usage bar with its reset countdown. The effort, zone and clock icons share a column, and
 both bars grow to reach it when the model row is longer.
 
-The branch cell counts what git has pending: `=` conflicts, `+` staged, `!` modified, `?` untracked, `⇡`
-ahead, `⇣` behind and `$` stashed. They are grey, so the branch reads first. A merge, cherry-pick, revert
-or rebase left halfway shows its name in orange.
+After the branch come, in grey, the commits to push `⇡` and to pull `⇣`, and the stash `$`. A merge,
+cherry-pick, revert or rebase left halfway shows its name in orange.
+
+The row below counts what changed, files on the left of the dotted line and lines on the right:
+
+| Sign | Files | Colour |
+|------|-------|--------|
+| `=` | in conflict | red |
+| `+` | staged | green |
+| `!` | modified, not staged | orange |
+| `✘` | deleted, not staged | red |
+| `?` | untracked | blue |
 
 The usage bar fills in thirds of a cell, and a purple line in it marks how much of the 5 hours has gone.
 Colour past the line means the quota is going faster than the window.

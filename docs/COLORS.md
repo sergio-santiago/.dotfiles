@@ -79,17 +79,17 @@ The 9 core colors Starship declares. It has no pink. Config: `starship/starship.
 Color set in RGB format with gradient bar. Config: `claude/statusline.sh`
 
 ```bash
-readonly COLOR_BLUE=$'\033[38;2;104;213;255m'     # Folder name
+readonly COLOR_BLUE=$'\033[38;2;104;213;255m'     # Folder name, untracked files
 readonly COLOR_CYAN=$'\033[38;2;127;255;212m'     # Fresh context zone (matches starship docker)
 readonly COLOR_YELLOW=$'\033[38;2;255;236;153m'   # Git branch (normal), warm context zone
-readonly COLOR_ORANGE=$'\033[38;2;255;184;108m'   # Git special states, heavy context zone
-readonly COLOR_GREEN=$'\033[38;2;68;243;115m'     # Added lines / fallback model
+readonly COLOR_ORANGE=$'\033[38;2;255;184;108m'   # Git special states, modified files, heavy context zone
+readonly COLOR_GREEN=$'\033[38;2;68;243;115m'     # Added lines, staged files / fallback model
 readonly COLOR_PURPLE=$'\033[38;2;189;147;249m'   # Clock icon and the time mark in the usage bar
-readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines, compact! context zone
+readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines and files, conflicts, compact! context zone
 readonly COLOR_WINDOW=$'\033[38;2;166;173;200m'   # Context window (blue-grey, no other cell uses it)
 readonly COLOR_EFFORT=$'\033[38;2;177;185;249m'   # Effort level (the lavender Claude Code gives inline code)
 readonly COLOR_DIM=$'\033[38;2;108;108;108m'      # Placeholders, zero counts, leading zeros, separators after the model
-readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present, git counts after the branch
+readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present, commits and stash after the branch
 readonly COLOR_BAR_EMPTY=$'\033[38;2;70;70;70m'     # Empty part of both bars, darker than the dim text so it stays in the background
 readonly COLOR_BORDER_GRADIENT='170;170;170 70;70;70 170;170;170' # Box border, left to right: light grey, dark grey, light grey
 readonly COLOR_RESET=$'\033[0m'
