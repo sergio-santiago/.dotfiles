@@ -52,7 +52,7 @@
 #     ╭──────────────────────┬──────────────────────────╮
 #     │  folder             │ 󰧑 Model ┊ size ┊ 󰪣 level │
 #     │ 󰘬 branch ⇡N ⇣N $N    │ ctx% context-bar 󰖙 zone  │
-#     │ +N !N ?N ┊ N+ 󰓢 -N   │ use% usage-bar 󱎫 reset   │
+#     │ +N !N ?N (N+ 󰓢 -N)   │ use% usage-bar 󱎫 reset   │
 #     ╰──────────────────────┴──────────────────────────╯
 #
 # External dependencies: jq, python3 (both typically pre-installed on macOS).
@@ -86,7 +86,7 @@ readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines and files, con
 readonly COLOR_WINDOW=$'\033[38;2;166;173;200m'   # Context window (blue-grey, no other cell uses it)
 readonly COLOR_EFFORT=$'\033[38;2;177;185;249m'   # Effort level (the lavender Claude Code gives inline code)
 readonly COLOR_DIM=$'\033[38;2;108;108;108m'      # Placeholders, zero counts, leading zeros, separators after the model
-readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present, commits and stash after the branch
+readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present, commits and stash after the branch, parentheses
 readonly COLOR_BAR_EMPTY=$'\033[38;2;70;70;70m'     # Empty part of both bars, darker than the dim text so it stays in the background
 readonly COLOR_BORDER_GRADIENT='170;170;170 70;70;70 170;170;170' # Box border, left to right: light grey, dark grey, light grey
 readonly COLOR_RESET=$'\033[0m'
@@ -134,10 +134,9 @@ readonly ICON_EFFORT_XHIGH='󰪤'
 readonly ICON_EFFORT_MAX='󰪥'
 readonly ICON_EFFORT_OTHER='󰺕'
 
-# Between the model, its window and the effort level, and between the counts of files
-# and of lines. Dotted: a solid │ fills the row's height and reads as a loose piece of
-# the box.
-readonly ICON_CELL_SEPARATOR=''
+# Between the model, its window and the effort level. Dotted: a solid │ fills the
+# row's height and reads as a loose piece of the box.
+readonly ICON_MODEL_SEPARATOR=''
 
 # The effort, zone and clock icons share a column. The bars reach it, so it is
 # also what sets their length: 10 cells at least, more when the model row needs it.
@@ -867,9 +866,9 @@ format_statusline() {
 
     local left_3
     left_3=$(build_diff_cell "$diff_added" "$diff_deleted")
-    # Files before lines, apart, since +3 files and 3+ lines look alike
+    # The parentheses make the lines one block, since +3 files and 3+ lines look alike
     local files="${git_info#*$'\x1f'}"
-    [[ -n "$files" ]] && left_3="${files} ${COLOR_DIM}${ICON_CELL_SEPARATOR} ${left_3}"
+    [[ -n "$files" ]] && left_3="${files} ${COLOR_DIM_BRIGHT}(${left_3}${COLOR_DIM_BRIGHT})${COLOR_RESET}"
 
     # ─────── RIGHT COLUMN ───────
     local right_1=""
@@ -886,7 +885,7 @@ format_statusline() {
     local window
     window=$(format_window "$context_window")
     if [[ -n "$window" ]]; then
-        right_1+=$(printf ' %s%s %s%s%s' "$COLOR_DIM" "$ICON_CELL_SEPARATOR" "$COLOR_WINDOW" "$window" "$COLOR_RESET")
+        right_1+=$(printf ' %s%s %s%s%s' "$COLOR_DIM" "$ICON_MODEL_SEPARATOR" "$COLOR_WINDOW" "$window" "$COLOR_RESET")
         model_width=$(( model_width + SEPARATOR_WIDTH + ${#window} ))
     fi
 
@@ -896,7 +895,7 @@ format_statusline() {
     local icon_column=$(( PERCENT_WIDTH + 1 + MIN_BAR_LENGTH + 1 ))
     if [[ -n "$effort_level" ]]; then
         (( model_width + SEPARATOR_WIDTH > icon_column )) && icon_column=$(( model_width + SEPARATOR_WIDTH ))
-        right_1+=$(printf '%*s%s%s %s' $(( icon_column - model_width - 2 )) '' "$COLOR_DIM" "$ICON_CELL_SEPARATOR" "$(build_effort_tag "$effort_level")")
+        right_1+=$(printf '%*s%s%s %s' $(( icon_column - model_width - 2 )) '' "$COLOR_DIM" "$ICON_MODEL_SEPARATOR" "$(build_effort_tag "$effort_level")")
     fi
 
     local context_bar percent_color

@@ -412,17 +412,17 @@ it "the branch is yellow, a state left halfway orange and its conflicts red"
 assert_eq "yes" "$(GIT_CONFIG_GLOBAL=/dev/null bash -c 'source "$1"
   [[ "$(get_git_info "$2")" == "$COLOR_YELLOW$ICON_GIT_BRANCH"main" $COLOR_ORANGE$ICON_GIT_MERGING MERGING"$'\''\x1f'\''"$COLOR_RED=1" ]] && echo yes' _ "$STATUSLINE" "$SL_GIT/merge")"
 
-# Row 4 up to the middle divider, with the dotted separator as a ┊ and the arrows as an X
+# Row 4 up to the middle divider, with the arrows as an X
 sl_changes() {
   sl_render "$1" 70000 '{}' | python3 -c '
 import re, sys
 cell = sys.stdin.read().splitlines()[3].split("│")[1].strip()
-print(re.sub("[\U000f0000-\U0010fffd]", "X", cell).replace("\ue621", "┊"))'
+print(re.sub("[\U000f0000-\U0010fffd]", "X", cell))'
 }
-it "changed files go before the lines, with a separator between them"
-assert_eq "+1 !2 ✘1 ?1 ┊ 3+ X -1" "$(sl_changes "$SL_GIT/files")"
+it "changed files go before the lines, which are in parentheses"
+assert_eq "+1 !2 ✘1 ?1 (3+ X -1)" "$(sl_changes "$SL_GIT/files")"
 
-it "with no changed files, or no repository, only the lines are left"
+it "with no changed files, or no repository, the lines stand alone"
 assert_eq "0+ X -0,0+ X -0" "$(sl_changes "$SL_GIT/clean"),$(sl_changes "$SL_GIT/none")"
 
 it "a render leaves the index of the repository alone"

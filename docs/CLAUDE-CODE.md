@@ -15,7 +15,7 @@ both bars grow to reach it when the model row is longer.
 After the branch come, in grey, the commits to push `⇡` and to pull `⇣`, and the stash `$`. A merge,
 cherry-pick, revert or rebase left halfway shows its name in orange.
 
-The row below counts what changed, files on the left of the dotted line and lines on the right:
+The row below counts what changed, files first and the lines added and removed in parentheses:
 
 | Sign | Files | Colour |
 |------|-------|--------|
