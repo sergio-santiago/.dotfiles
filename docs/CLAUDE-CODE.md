@@ -51,16 +51,59 @@ Symfony app in `app/` beats a root `tsconfig.json`.
 
 ## Permissions
 
-Read-only git/gh commands are allowed, and the usual writes (commit, push, rebase, clean, and changes
-to PRs, issues, runs and repos) ask first. Auto mode decides the rest, `rm` and `git reset` included.
+Three layers, and each one does a single job:
 
-`make` and `git branch` are allowed too, except `git branch -D` and `-f`, which ask in every repo.
+| Layer | Decides | Where |
+|-------|---------|-------|
+| `deny` | what Claude never does: write in Slack, Gmail, Calendar or Linear comments | `settings.json` |
+| `bash-guard.py` | what always asks, with a card | `hooks/` |
+| auto mode | everything else, `rm` and `git reset` included | Claude Code |
+
+There is no `ask` rule for git or gh. A rule matches how a command starts, so `git -C <dir> push` got past
+it, and its text took the place of the reason on screen. The `allow` list only has web reads, since auto mode
+reviews the rest anyway.
+
+### The cards
+
+A hook can write the text on top of the question, so each action says what it does before the command:
+
+```
+🟥🟥🟥  🔀 MERGE A MASTER  🟥🟥🟥
+
+web · PR #12
+«feat: reports in the chat»
+3 archivos  +10 −2
+CI: ✅ 20 bien  ·  Review: ✅ aprobada
+```
+
+| Colour | Reach | Actions |
+|--------|-------|---------|
+| 🟥 | main, production or hard to undo | merge, deploy and workflow runs, release, push to main, delete a remote branch or a repo, close a PR |
+| 🟧 | the team sees it | open, edit or mark a PR as ready, comments, reviews, issues, push to a branch, cancel or rerun the CI |
+| 🟦 | this computer | commit, rebase, `git branch -D` and `-f`, `git clean` |
+
+A `gh api` call that writes gets the card of what it does, and a read goes through. A text in a file is read
+and shown, and an edited description shows only the lines that change. A card holds 18 rows, so its
+title stays on screen, and says how many lines are missing.
+
+A listed action mixed with other steps, or with its target in a variable, never reaches the question. The
+hook sends it back to Claude, which sends it again alone. That is also what keeps the hook small: it does not
+try to understand odd commands, so an odd command is not a reason to add a pattern.
+
+Local actions are free in temporary folders and in a repository with `git config claude.askLocal false`. A
+push to a folder of this computer is free too.
+
+Limits: `Yes` is still the option selected, and an action inside a script file is not seen. Claude Code's own
+check for dangerous removals also asks, and no hook can answer it.
+
+### Checking how it goes
+
+`scripts/permission-audit.py` reads the session records and says how many questions there were, about what,
+and how fast they were answered. `--since` sets the first day, and `--replay` passes every recorded command
+through the current hook. The records last about 30 days.
+
 Inside this repo only, `.claude/settings.json` adds an `ask` for the `make` targets that install, link,
-change the shell or touch the private repo, so the global `make` allow keeps working in other projects.
-
-A prefix rule cannot tell a `gh api` read from a write, so `hooks/bash-guard.py` reads the whole command
-and asks only for a method, body or GraphQL mutation that can write, with what it writes and where in
-the question. If the hook itself fails it asks rather than letting the command through.
+change the shell or touch the private repo.
 
 ## Connectors
 

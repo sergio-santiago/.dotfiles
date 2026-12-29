@@ -102,5 +102,8 @@ assert_eq "" "${UNKNOWN% }"
 it "the rules end in a spaced wildcard, so make link-dry stays free"
 assert_eq "" "$(jq -r '.permissions.ask[]?' "$PROJECT" | grep -E '^Bash\(make ' | grep -vE ' \*\)$')"
 
-it "the global settings ask before git branch -D, which drops unmerged commits"
-assert_contains "$(jq -r '.permissions.ask[]' "$SETTINGS")" "Bash(git branch -D *)"
+# bash-guard.py asks for the git and gh actions that matter, with a card. A rule here
+# would match the same command and show its own text in place of the reason, and
+# `git -C <dir> push` would get past it.
+it "the global settings leave the Bash questions to the hook"
+assert_eq "" "$(jq -r '.permissions.ask[]?' "$SETTINGS" | grep '^Bash(' || true)"

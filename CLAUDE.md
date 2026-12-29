@@ -82,7 +82,7 @@ This is deliberately a lookup and not an instruction to re-read the README.
 | `claude/settings.json` | `docs/CLAUDE-CODE.md` (*Permissions*, *Connectors*, *Defaults*), and `test-claude-settings.sh` |
 | `claude/statusline.sh` | the script's own header (layout diagram, inputs, dependencies), `docs/CLAUDE-CODE.md` (*The status line*), and `test-statusline.sh` if `LANG_MARKERS`, the box layout or the context bar's window or zones changed. `COLOR_` lines are quoted in `docs/COLORS.md` and checked by `make colors-check` |
 | `claude/rules/` or `claude/CLAUDE.md` | `docs/CLAUDE-CODE.md` (*Rules*) |
-| `claude/hooks/bash-guard.py` | `docs/CLAUDE-CODE.md` (*Permissions*), which lists what it asks for, and `test-bash-guard.sh` |
+| `claude/hooks/bash-guard.py` or `guard_cards.py` | `docs/CLAUDE-CODE.md` (*Permissions*), which lists what it asks for, and `test-bash-guard.sh`. An odd command is not a reason to add a pattern: the header says why |
 | `.shellcheckrc` disable list | the reason comment for each code in the file itself, which the README's `make lint` row points to |
 | `ssh/config` include order | the rationale comment in the file itself, and the README's SSH section |
 | an alias in `fish/conf.d/08-aliases.fish` | only if it is one of the few the README names as examples. The README does **not** enumerate aliases, and it should stay that way |

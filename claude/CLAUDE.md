@@ -14,10 +14,22 @@
 
 ## Commands I Have To Approve
 
-- I approve commands from the terminal, so I have to be able to read them. Run anything that asks
-  (`git commit`, `git push`, `gh pr`, a `gh api` write) in its own call, never chained to other work
+- `bash-guard.py` shows me a card before anything that commits, pushes, merges, deploys or writes to
+  GitHub. The card is only clear for a command that comes alone: one Bash call, one command, literal
+  values, with no `cd`, variable, pipe, redirect or loop around it. Use `git -C <path>` and
+  `gh -R <owner/repo>`, and do every other step in its own call
+- Write a long text to a file first, with the Write tool, and pass it with `--body-file`. The card
+  reads it. Over 12 lines it does not fit, so show it to me whole in the chat before
+- Leave temporary files where they are, they go away on their own. An `rm` only to tidy up the
+  scratchpad is a question I did not need
 - In `rm`, write the literal path or `"${VAR:?}"/name`, never `$VAR/*`. Claude Code always stops to
   ask about that form, since an empty variable would delete from the root
+
+## Merges And Deploys
+
+- A yes to review, test or prepare something is not a yes to merge or deploy it, even when the
+  question offered both. Show me the result first and wait for a yes to that PR or that deploy
+- Launch it alone, as the only call of its message, never behind other calls that ask
 
 ## Before Committing
 

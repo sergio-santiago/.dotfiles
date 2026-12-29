@@ -64,7 +64,7 @@ This repository contains my personal macOS development environment configuration
 - 🤖 **Claude Code**
     - Global instructions, behaviour rules, hooks, settings and a custom status line, all tracked in
       `claude/`.
-    - Read-only git and GitHub commands run without asking, the usual writes ask first.
+    - Auto mode decides, except for a closed list of git and GitHub actions that ask with a readable card.
     - What the status line shows, what asks or is denied and why, and the defaults:
       [docs/CLAUDE-CODE.md](docs/CLAUDE-CODE.md).
 - 🐙 **GitHub CLI (gh)**
