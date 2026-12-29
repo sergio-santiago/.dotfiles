@@ -31,7 +31,7 @@ import shlex
 import signal
 import sys
 
-from guard_cards import GH, LOCAL, RED, REACH, card, git, read_file
+from guard_cards import GH, GIT_LOCAL, card, git, plain_card, read_file
 
 # Options followed by a value, and those that are a plain switch in one command only
 VALUED = set("""-R --repo -b --body -F --body-file -t --title -B --base -H --head -a --assignee -r --reviewer
@@ -96,7 +96,7 @@ def action(words, cwd):
         if name == "rebase" and {"--continue", "--abort", "--skip", "--quit"} & set(opts) \
                 or name == "clean" and "-n" in opts \
                 or name == "branch" and not {"-D", "-f", "--force", "-M"} & set(opts) \
-                or name in LOCAL and is_free(folder) \
+                or name in GIT_LOCAL and is_free(folder) \
                 or name == "push" and stays_here(folder, rest):
             return None
         return {"name": name, "opts": opts, "words": rest, "folder": folder}
@@ -173,7 +173,7 @@ def mixed(command, cwd):
         if re.search(r"--(help|dry-run|continue|abort|skip|quit)\b", rest) \
                 or name == "branch" and not re.search(r"\s(-\w*[DfM]\w*|--force)\b", rest) \
                 or name == "clean" and re.search(r"\s-\w*n", rest) \
-                or name in LOCAL and is_free(os.path.join(cwd, os.path.expanduser(folder))):
+                or name in GIT_LOCAL and is_free(os.path.join(cwd, os.path.expanduser(folder))):
             continue
         return "git " + name
     return None
@@ -211,11 +211,12 @@ def main():
         try:
             signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError()))
             signal.alarm(SECONDS)
-            color, shown = card(found)
+            reach, shown = card(found)
         except Exception as e:
-            color, shown = RED, f"{RED * 3}  ⚠️ {found['name'].upper()}  {RED * 3}\n\nNo he podido leer los detalles ({type(e).__name__}). Mira el comando."
+            signal.alarm(0)
+            reach, shown = plain_card(found["name"], type(e).__name__)
         signal.alarm(0)
-        answer("ask", REACH[color], updatedInput={**sent, "description": shown})
+        answer("ask", reach, updatedInput={**sent, "description": shown})
 
 
 if __name__ == "__main__":

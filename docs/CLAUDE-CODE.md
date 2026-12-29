@@ -68,23 +68,26 @@ reviews the rest anyway.
 A hook can write the text on top of the question, so each action says what it does before the command:
 
 ```
-🟥🟥🟥  🔀 MERGE A MASTER  🟥🟥🟥
-
-web · PR #12
-«feat: reports in the chat»
-3 archivos  +10 −2
-CI: ✅ 20 bien  ·  Review: ✅ aprobada
+╔════════════════════════════════════════════════════════════════════════════╗
+║ 🔀  MERGE A MASTER                                              🛑 CRÍTICO ║
+╚════════════════════════════════════════════════════════════════════════════╝
+  PR         #12 · web
+  Título     feat: reports in the chat
+  Cambios    3 archivos   +10 −2
+  CI         ✅ 20 bien
+  Review     ✅ aprobada
 ```
 
-| Colour | Reach | Actions |
-|--------|-------|---------|
-| 🟥 | main, production or hard to undo | merge, deploy and workflow runs, release, push to main, delete a remote branch or a repo, close a PR |
-| 🟧 | the team sees it | open, edit or mark a PR as ready, comments, reviews, issues, push to a branch, cancel or rerun the CI |
-| 🟦 | this computer | commit, rebase, `git branch -D` and `-f`, `git clean` |
+| Reach | Meaning | Actions |
+|-------|---------|---------|
+| 🛑 CRÍTICO | main, production or hard to undo. Double line | merge, deploy and workflow runs, release, push to main, delete a remote branch or a repo, close a PR |
+| 🔶 REMOTO | it reaches GitHub | open, edit or mark a PR as ready, comments, reviews, issues, push to a branch, cancel or rerun the CI |
+| 🔹 LOCAL | it stays on this computer | commit, rebase, `git branch -D` and `-f`, `git clean` |
 
 A `gh api` call that writes gets the card of what it does, and a read goes through. A text in a file is read
-and shown, and an edited description shows only the lines that change. A card holds 18 rows, so its
-title stays on screen, and says how many lines are missing.
+and shown, and an edited description shows only the lines that change. A commit shows the first
+line of its message and its files, grouped by folder when there are more than six. A card holds 17 rows, so
+its title stays on screen, and says how many lines are missing.
 
 A listed action mixed with other steps, or with its target in a variable, never reaches the question. The
 hook sends it back to Claude, which sends it again alone. That is also what keeps the hook small: it does not

@@ -26,8 +26,8 @@ case "$*" in
   "pr view 404"*) exit 1 ;;
   "pr view 7 "*) exec sleep 6 ;;
   "pr view"*) printf '%s' '{"number":12,"title":"feat: reports","body":"One\nTwo\nThree","baseRefName":"master","headRefName":"feature/x","isDraft":false,"additions":10,"deletions":2,"changedFiles":3,"reviewDecision":"APPROVED","statusCheckRollup":[{"conclusion":"SUCCESS"},{"conclusion":"SKIPPED"},{"conclusion":"FAILURE"},{"status":"IN_PROGRESS","conclusion":""}]}' ;;
-  "api graphql -f id=PRRT_x"*) printf 'PR #12 «feat: reports»\nEn el hilo de ana: Why this?' ;;
-  "api repos/o/web/pulls/comments/5"*) printf 'ana: Why this?' ;;
+  "api graphql -f id=PRRT_x"*) printf '[12,"feat: reports","ana","Why this?"]' ;;
+  "api repos/o/web/pulls/comments/5"*) printf '["ana","Why this?"]' ;;
   *) echo "UNEXPECTED $*" >>"$GH_LOG"; exit 1 ;;
 esac
 GH
@@ -132,48 +132,71 @@ done <<<"$GOT"
 it "every case was decided"; assert_eq "${#COMMANDS[@]}" "$i"
 
 # ── What the cards say ──────────────────────────────────────────────────────
-has '🟥🟥🟥  🔀 MERGE A MASTER  🟥🟥🟥' 'gh pr merge 12 -R o/web --squash'
-has $'web · PR #12\n«feat: reports»\n3 archivos  +10 −2\nCI: ✅ 2 bien ❌ 1 mal ⏳ 1 sin acabar  ·  Review: ✅ aprobada' 'gh pr merge 12 -R o/web'
-has '🔀 MERGE A MASTER' 'gh api -X PUT repos/o/web/pulls/12/merge-async -f sha=abc'
-has 'Se salta las reglas' 'gh pr merge 12 --admin'
+has $'║ 🔀  MERGE A MASTER                                              🛑 CRÍTICO ║' 'gh pr merge 12 -R o/web --squash'
+has $'  PR         #12 · web\n  Título     feat: reports\n  Cambios    3 archivos   +10 −2\n  CI         ✅ 2 bien   ❌ 1 mal   ⏳ 1 sin acabar\n  Review     ✅ aprobada' 'gh pr merge 12 -R o/web'
+has '🔀  MERGE A MASTER' 'gh api -X PUT repos/o/web/pulls/12/merge-async -f sha=abc'
+has 'Ojo        Se salta las reglas' 'gh pr merge 12 --admin'
 has 'debajo en el stack' 'gh stack merge 12'
 has 'No he podido leer la PR' 'gh pr merge 404'
-has $'🟥🟥🟥  🚀 DEPLOY A PRODUCCIÓN  🟥🟥🟥\n\nweb\nWorkflow: deploy.yaml\nRama: la principal\nenvironment=prod' 'gh workflow run deploy.yaml -R o/web -f environment=prod'
-has '🚀 LANZAR WORKFLOW' 'gh workflow run lint.yaml'
-has $'🟥🟥🟥  ⬆️ PUSH A MAIN  🟥🟥🟥\n\nweb · main\n1 commit nuevo:' 'git push origin HEAD:main'
-has '⚠️ PUSH FORZADO A MAIN' 'git push -f origin main'
-has $'🟧🟧🟧  📤 PUSH A TU RAMA  🟧🟧🟧\n\nweb · feature/x' 'git push'
-has 'feat: second' 'git push -u origin HEAD'
-has '⚠️ PUSH FORZADO A TU RAMA' 'git push --force-with-lease origin feature/x'
-has '🟥🟥🟥  🗑️ BORRAR RAMA REMOTA' 'git push origin --delete feature/x'
-has $'🟦🟦🟦  📝 COMMIT  🟦🟦🟦\n\nweb · rama feature/x\nfeat: x\n\n- detail\n\n1 archivo:\nc.txt' 'git commit -m "feat: x" -m "- detail"'
-has $'2 archivos:\na.txt\nc.txt' 'git commit -qam "feat: x"'
+has '🚀  DEPLOY A PRODUCCIÓN ' 'gh workflow run deploy.yaml -R o/web -f environment=prod'
+has $'  Rama       la principal · web\n  Workflow   deploy.yaml\n  Opciones   environment=prod' 'gh workflow run deploy.yaml -R o/web -f environment=prod'
+has '🤖  LANZAR UN WORKFLOW' 'gh workflow run lint.yaml'
+has '📤  PUSH A MAIN ' 'git push origin HEAD:main'
+has $'  Rama       main · web\n\n  Commits    1 nuevo' 'git push origin HEAD:main'
+has '💥  PUSH FORZADO A MAIN' 'git push -f origin main'
+has $'│ 📤  PUSH A TU RAMA                                               🔶 REMOTO │' 'git push'
+has '  feat: second' 'git push -u origin HEAD'
+has '💥  PUSH FORZADO A TU RAMA' 'git push --force-with-lease origin feature/x'
+has '🔥  BORRAR UNA RAMA REMOTA' 'git push origin --delete feature/x'
+has $'│ 📝  COMMIT                                                        🔹 LOCAL │' 'git commit -m x'
+has $'  Rama       feature/x · web\n  Mensaje    feat: x\n             (y 2 líneas de detalle)\n\n  Archivos   1   +1 −0\n             c.txt   +1 −0        nuevo' 'git commit -m "feat: x" -m "- one
+- two"'
+has $'  Archivos   2   +2 −0\n             a.txt   +1 −0\n             c.txt   +1 −0        nuevo' 'git commit -qam "feat: x"'
 has 'Cambia el último commit' 'git commit --amend -m x'
-has 'Sobre origin/main' 'git rebase origin/main'
-has 'feature/x: ' 'git branch -D feature/x'
+has 'Sobre      origin/main' 'git rebase origin/main'
+has 'feat: second' 'git branch -D feature/x'
 printf 'One\nTwo, changed\nThree' >"$G/body.md"
-has $'✏️ EDITAR PR  🟧🟧🟧\n\nPR #12\n«feat: reports»\n\nTexto: 1 línea quitada, 1 línea nueva\n🔴 Two\n🟢 Two, changed' "gh pr edit 12 --body-file $G/body.md"
-has $'👀 PR LISTA PARA REVISAR' 'gh pr ready 12'
-has $'web · borrador\n«t»\nfeature/x → main\n\nOne\nTwo, changed' "gh pr create -R o/web --draft --base main --title t --body-file $G/body.md"
-has $'💬 COMENTAR EN LA PR  🟧🟧🟧\n\nPR #12\n«feat: reports»\n\nIt'"'"'s done' "gh pr comment 12 --body \"It's done\""
-has '✅ APROBAR LA PR' 'gh pr review 12 --approve'
-has $'💬 RESPONDER EN LA PR  🟧🟧🟧\n\nweb · PR #12\nEn respuesta a ana: Why this?\n\nDone' 'gh api repos/o/web/pulls/12/comments/5/replies -f body=Done'
-has $'💬 RESPONDER Y CERRAR EL HILO  🟧🟧🟧\n\nPR #12 «feat: reports»\nEn el hilo de ana: Why this?\n\nDone' \
-  "gh api graphql -f query='mutation(\$t:ID!,\$b:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:\$t,body:\$b}){clientMutationId} resolveReviewThread(input:{threadId:\$t}){clientMutationId}}' -f t=PRRT_x -f b=Done"
-has '🗑️ BORRAR EN GITHUB' 'gh api -X DELETE repos/o/web/git/refs/heads/x'
+has $'  Título     feat: reports\n\n  Antes      Two\n  Ahora      Two, changed' "gh pr edit 12 --body-file $G/body.md"
+has '+ Revisor  ana' 'gh pr edit 12 --add-reviewer ana'
+has '👀  PR LISTA PARA REVISAR' 'gh pr ready 12'
+has $'  Título     t\n  Rama       feature/x → main\n  Estado     en borrador · web\n\n  Texto      One\n             Two, changed' "gh pr create -R o/web --draft --base main --title t --body-file $G/body.md"
+has $'  Título     feat: reports\n\n  Texto      It\'s done' "gh pr comment 12 --body \"It's done\""
+has '✅  APROBAR UNA PR' 'gh pr review 12 --approve'
+has $'  PR         #12 · web\n  Para ana   «Why this?»\n\n  Texto      Done' 'gh api repos/o/web/pulls/12/comments/5/replies -f body=Done'
+thread="gh api graphql -f query='mutation(\$t:ID!,\$b:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:\$t,body:\$b}){clientMutationId} resolveReviewThread(input:{threadId:\$t}){clientMutationId}}' -f t=PRRT_x -f b=Done"
+has '💬  RESPONDER Y CERRAR EL HILO' "$thread"
+has $'  PR         #12\n  Título     feat: reports\n  Para ana   «Why this?»\n\n  Texto      Done' "$thread"
+has '🔥  BORRAR EN GITHUB' 'gh api -X DELETE repos/o/web/git/refs/heads/x'
+
+mkdir -p "$G/web/src/a/very/long/path/of/folders/inside/others" && for ((i = 0; i < 9; i++)); do echo x >"$G/web/src/a/very/long/path/of/folders/inside/others/f$i"; done
+git -C "$G/web" add src
+has $'src/…/path/of/folders/inside/others   +9 −0        9 archivos' 'git commit -m x'
+
+# Every line of a box has the same width, counting an emoji as two columns. One
+# that ends in U+FE0F is one column in some terminals, and would bend the side.
+it "the emoji of every box have a width that all terminals agree on"
+assert_eq "" "$(cd "$HOOKS" && PYTHONDONTWRITEBYTECODE=1 python3 -c '
+import guard_cards as g
+used = [icon for _, icon, _ in g.GH.values()] + [icon for icon, _ in g.GIT_LOCAL.values()] + [level.split()[0] for level in g.REACH]
+import re
+used += re.findall(r"\"([^\x00-\u2fff]|[\u2600-\u27bf])\"", open("guard_cards.py").read())
+print(*sorted({i for i in used if g.columns(i) != 2}), end="")
+for level in g.REACH:
+    widths = {g.columns(line) for line in g.box(level, "📝", "TITLE")}
+    if widths != {g.WIDTH + 2}: print(level, widths)')"
 
 it "a long text says how much of it is missing, and fits"
 for ((i = 0; i < 90; i++)); do echo "Line $i of a long text to publish"; done >"$G/long.md"
 long="$(shown "gh pr create --title t --body-file $G/long.md")"
-assert_contains "$long" "✂️ Faltan "
+assert_contains "$long" "🔎 Faltan "
 it "a long card stays under the limit of Claude Code"
-assert_eq yes "$([[ ${#long} -lt 1990 ]] && echo yes || echo "${#long}")"
+assert_eq "${#long}" "$((${#long} < 1990 ? ${#long} : 1990))"
 it "and is short enough to keep its title on screen"
 rows=$(($(wc -l <<<"$long")))
 assert_eq "$rows" "$((rows <= 23 ? rows : 23))"
 it "one endless line does not hide the rest of the card"
 endless="$(head -c 3000 /dev/zero | tr '\\0' x)"
-assert_contains "$(shown "gh pr comment 12 --body $endless")" "«feat: reports»"
+assert_contains "$(shown "gh pr comment 12 --body $endless")" "feat: reports"
 it "and tells the user to say no when the rest was not shown"
 assert_contains "$long" "di que no"
 
