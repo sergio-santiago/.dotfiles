@@ -84,12 +84,13 @@ readonly COLOR_CYAN=$'\033[38;2;127;255;212m'     # Fresh context zone (matches 
 readonly COLOR_YELLOW=$'\033[38;2;255;236;153m'   # Git branch (normal)
 readonly COLOR_ORANGE=$'\033[38;2;255;184;108m'   # Git special states
 readonly COLOR_GREEN=$'\033[38;2;68;243;115m'     # Added lines / fallback model
-readonly COLOR_PURPLE=$'\033[38;2;189;147;249m'   # Clock icon
+readonly COLOR_PURPLE=$'\033[38;2;189;147;249m'   # Clock icon and the time mark in the usage bar
 readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines
 readonly COLOR_WINDOW=$'\033[38;2;166;173;200m'   # Context window (blue-grey, no other cell uses it)
 readonly COLOR_EFFORT=$'\033[38;2;177;185;249m'   # Effort level (the lavender Claude Code gives inline code)
 readonly COLOR_DIM=$'\033[38;2;108;108;108m'      # Placeholders, zero counts, separators after the model
 readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present
+readonly COLOR_BAR_EMPTY=$'\033[38;2;70;70;70m'     # Empty part of both bars, darker than the dim text so it stays in the background
 readonly COLOR_BORDER_GRADIENT='170;170;170 70;70;70 170;170;170' # Box border, left to right: light grey, dark grey, light grey
 readonly COLOR_RESET=$'\033[0m'
 ```
@@ -100,16 +101,17 @@ literal backslash, which prints as escape text.
 Five of these are the core palette in RGB, and the blue-grey `#A6ADC8` of the context
 window is the extended one Bat uses for comments. Six are the statusline's own, outside
 the 28: the effort level's lavender `#B1B9F9` is the one Claude Code gives inline code,
-the clock's purple `#BD93F9` and the deleted-lines red `#FF5555` are Dracula values kept
-because they read better on pure black, and three neutral greys (`#6C6C6C`, `#AAAAAA`,
-`#464646`) handle dim text and the box border. The border gradient is described below.
+the purple `#BD93F9` of the clock and the usage bar's time mark and the deleted-lines red
+`#FF5555` are Dracula values kept because they read better on pure black, and three
+neutral greys (`#6C6C6C`, `#AAAAAA`, `#464646`) handle dim text, the empty part of both
+bars and the box border. The border gradient is described below.
 
 **Box border gradient** (left → right): `#AAAAAA` → `#464646` → `#AAAAAA`, interpolated
 per column. Greys rather than colour so the frame gives shape without pulling the eye
 away from the chat.
 
 **Gradient bar colors** (green → yellow → orange → red):
-- `#50FA7B` → `#F1FA8C` → `#FFB86C` → `#FF5555` (10 steps for context/usage bars, spread over their length)
+- `#50FA7B` → `#F1FA8C` → `#FFB86C` → `#FF5555` (10 steps, spread over the length of the usage bar and over the zones of the context bar, so red starts at `compact!`)
 
 ### Bat Syntax Highlighting
 Core + extended colors. Config: `bat/themes/linked-data-dark-rainbow.tmTheme`

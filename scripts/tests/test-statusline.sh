@@ -194,13 +194,14 @@ sl_model() { # model_name window effort_json [usage_percent]
 }
 
 # What row 2 says from the model name on, without the box. The circle is a
-# private-use glyph nobody can read in a diff, so it comes out as an O.
+# private-use glyph nobody can read in a diff, so it comes out as an O, and the
+# dotted separator as a ┊.
 sl_settings() { # window effort_json
   sl_model "Opus 1.0" "$1" "$2" | python3 -c '
 import re, sys
 row = sys.stdin.read().splitlines()[1]
 row = row[row.index("Opus 1.0"):].rstrip("│").rstrip()
-print(re.sub("[\U000f0000-\U0010fffd]", "O", row))
+print(re.sub("[\U000f0000-\U0010fffd]", "O", row).replace("\ue621", "┊"))
 '
 }
 
@@ -213,31 +214,32 @@ for line in sys.stdin.read().splitlines()[1:4]:
 '
 }
 
-# Prints "<filled> <length>" of the usage bar on row 4
+# Prints "<full cells> <length>" of the usage bar on row 4, time mark included
 sl_usage_bar() {
   python3 -c '
 import sys
-row = sys.stdin.read().splitlines()[3]
-print(row.count("▓"), row.count("▓") + row.count("░"))
+row = sys.stdin.read().splitlines()[3].split("%")[1]
+bar = row.split()[0]
+print(bar.count("▓"), len(bar))
 '
 }
 
 for level in low medium high xhigh max ultra; do
   it "effort $level: shows by name after the context window"
-  assert_eq "Opus 1.0 | 1M · O $level" "$(sl_settings 1000000 "{\"level\":\"$level\"}")"
+  assert_eq "Opus 1.0 ┊ 1M ┊ O $level" "$(sl_settings 1000000 "{\"level\":\"$level\"}")"
 done
 
 it "a window under a million reads in K"
-assert_eq "Opus 1.0 | 200K · O high" "$(sl_settings 200000 '{"level":"high"}')"
+assert_eq "Opus 1.0 ┊ 200K ┊ O high" "$(sl_settings 200000 '{"level":"high"}')"
 
 it "a window between two millions keeps one decimal"
-assert_eq "Opus 1.0 | 1.5M · O high" "$(sl_settings 1500000 '{"level":"high"}')"
+assert_eq "Opus 1.0 ┊ 1.5M ┊ O high" "$(sl_settings 1500000 '{"level":"high"}')"
 
 it "a model with no effort level leaves no separator behind"
-assert_eq "Opus 1.0 | 1M" "$(sl_settings 1000000 null)"
+assert_eq "Opus 1.0 ┊ 1M" "$(sl_settings 1000000 null)"
 
-it "no window yet puts the bar before the effort level"
-assert_contains "$(sl_settings null '{"level":"high"}')" " | O high"
+it "no window yet leaves one separator before the effort level"
+assert_contains "$(sl_settings null '{"level":"high"}')" " ┊ O high"
 
 it "with neither, the model stands alone"
 assert_eq "Opus 1.0" "$(sl_settings null null)"
@@ -253,11 +255,81 @@ for model in "X" "Opus 1.0" "A model with a long name"; do
 done
 
 it "a longer bar still fills in proportion"
-assert_eq "16 31" "$(sl_usage_bar <<< "$OUT")"
+assert_eq "15 31" "$(sl_usage_bar <<< "$OUT")"
 
 it "with no effort level the bars keep their shortest length"
 assert_eq "5 10" "$(sl_model "Opus 1.0" 1000000 null | sl_usage_bar)"
 
 OUT="$(sl_model "Opus 1.0" 1000000 '{"level":"high"}' 100)"
 it "100% is a cell wider, and its bar gives that cell up to keep the column"
-assert_eq "1 12 12" "$(sl_tag_columns <<< "$OUT" | sort -u | grep -c .) $(sl_usage_bar <<< "$OUT")"
+assert_eq "1 11 12" "$(sl_tag_columns <<< "$OUT" | sort -u | grep -c .) $(sl_usage_bar <<< "$OUT")"
+
+# The usage bar on its own: thirds of a cell, and the line at the time gone. A cell
+# in colour prints as its glyph, an empty one as a dot, since both can be ░.
+sl_bar() { # percent length [elapsed_percent]
+  bash -c 'source "$1"; generate_usage_bar "$2" "$3" "$4" | sed "s/${COLOR_BAR_EMPTY/[/\\[}░/./g"' \
+    _ "$STATUSLINE" "$1" "$2" "${3:-}" | sed $'s/\x1b\\[[0-9;]*m//g'
+}
+
+# percent, elapsed (empty for unknown), expected bar of 10 cells
+SL_BARS=(
+  "0||.........."
+  "1||░........."
+  "7||▒........."
+  "10||▓........."
+  "50||▓▓▓▓▓....."
+  "54||▓▓▓▓▓░...."
+  "57||▓▓▓▓▓▒...."
+  "100||▓▓▓▓▓▓▓▓▓▓"
+  "2|5|░........."
+  "10|5|▓........."
+  "20|5|│▓........"
+  "2|16|░│........"
+  "20|60|▓▓....│..."
+  "70|40|▓▓▓▓│▓▓..."
+  "45|50|▓▓▓▓▒│...."
+  "50|50|▓▓▓▓▓│...."
+  "58|50|▓▓▓▓▓│...."
+  "63|50|▓▓▓▓▓│░..."
+  "100|100|▓▓▓▓▓▓▓▓▓│"
+)
+for entry in "${SL_BARS[@]}"; do
+  IFS="|" read -r pct gone want <<< "$entry"
+  it "usage $pct%${gone:+ with $gone% of the time gone}: the bar reads $want"
+  assert_eq "$want" "$(sl_bar "$pct" 10 "$gone")"
+done
+
+it "the time gone comes from the reset, and stays within 0 and 100"
+assert_eq "0 50 100" "$(bash -c 'source "$1"; n=$(date +%s)
+  echo "$(window_elapsed_percent $((n + 99999))) $(window_elapsed_percent $((n + 8990))) $(window_elapsed_percent $((n - 60)))"' _ "$STATUSLINE")"
+
+it "with no reset time there is no line"
+assert_not_contains "$(sl_render "$SL_SHORT" 70000 '{"five_hour":{"used_percentage":30}}' | sed -n 4p | cut -d% -f2 | sed 's/│$//')" "│"
+
+it "the diff cell sets its arrows between the added and deleted lines"
+assert_eq "12+ X -3" "$(bash -c 'source "$1"; build_diff_cell 12 3 | sed "s/$ICON_DIFF_ARROWS/X/"' _ "$STATUSLINE" | sed $'s/\x1b\\[[0-9;]*m//g')"
+
+# The context bar takes its colours from the zones. Prints "<gradient step>" of the
+# number, then "<arrow cell> <gradient step>" of the arrow, 0 being the first.
+sl_context_bar() { # percent length
+  bash -c 'source "$1"; get_context_color "$2"; printf "%s\n" "$REPLY"; generate_context_bar "$2" "$3"; printf "\n"; printf "%s\n" "$ICON_BAR_CURRENT" "${GRADIENT_COLORS[@]}"' \
+    _ "$STATUSLINE" "$1" "$2" | python3 -c '
+import re, sys
+number, bar, arrow, *steps = sys.stdin.read().splitlines()
+plain = re.sub(r"\x1b\[[0-9;]*m", "", bar)
+colour = re.search("(\x1b\\[[0-9;]*m)" + arrow, bar)
+print(steps.index(number), plain.find(arrow), steps.index(colour[1]) if colour else "-")
+'
+}
+
+# percent, expected "<step of the number> <arrow cell, -1 for none> <step of the arrow>"
+SL_CONTEXT_BARS=("0|0 0 0" "19|2 2 2" "20|3 2 3" "39|5 5 5" "40|6 5 6" "45|6 5 6" "59|7 7 7" "60|9 7 9" "99|9 12 9" "100|9 -1 -")
+for entry in "${SL_CONTEXT_BARS[@]}"; do
+  IFS="|" read -r pct want <<< "$entry"
+  it "context $pct%: number and arrow share the zone's colour, and the arrow its cell"
+  assert_eq "$want" "$(sl_context_bar "$pct" 13)"
+done
+
+it "the empty part of both bars is the same grey"
+assert_eq "1 1" "$(bash -c 'source "$1"
+  for bar in "$(generate_context_bar 0 10)" "$(generate_usage_bar 0 10)"; do grep -cF "$COLOR_BAR_EMPTY" <<< "$bar"; done' _ "$STATUSLINE" | xargs)"

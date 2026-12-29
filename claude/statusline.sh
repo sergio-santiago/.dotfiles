@@ -27,7 +27,7 @@
 #     .context_window.total_input_tokens         → context bar % (tokens in context)
 #     .context_window.context_window_size        → context bar % and the window beside the model
 #     .rate_limits.five_hour.used_percentage     → usage bar %
-#     .rate_limits.five_hour.resets_at           → reset countdown
+#     .rate_limits.five_hour.resets_at           → reset countdown and the time mark in the usage bar
 #
 # Context bar:
 #   The % is tokens in context against the model's whole window,
@@ -43,13 +43,14 @@
 #   40-60% heavy   400K-600K, past that point: more cost per turn, and long
 #                  context degrades as a slope, not at a cliff
 #   60%+ compact!  600K and up, time to /compact
+#   The bar's gradient is spread over these zones, not over its length.
 #   The 400K line is a judgement call (Anthropic picked it for cost and some
 #   community status lines turn red there), not a measured quality cliff.
 #
 # Output:
 #   5-line table with ANSI colors:
 #     ╭──────────┬──────────────────────────╮
-#     │  folder │ 󰧑 Model | window · 󰪣 level │
+#     │  folder │ 󰧑 Model ┊ size ┊ 󰪣 level │
 #     │ 󰘬 branch │ ctx% context-bar 󰖙 zone  │
 #     │ N+ 󰓢 -N  │ use% usage-bar 󱎫 reset   │
 #     ╰──────────┴──────────────────────────╯
@@ -73,12 +74,13 @@ readonly COLOR_CYAN=$'\033[38;2;127;255;212m'     # Fresh context zone (matches 
 readonly COLOR_YELLOW=$'\033[38;2;255;236;153m'   # Git branch (normal)
 readonly COLOR_ORANGE=$'\033[38;2;255;184;108m'   # Git special states
 readonly COLOR_GREEN=$'\033[38;2;68;243;115m'     # Added lines / fallback model
-readonly COLOR_PURPLE=$'\033[38;2;189;147;249m'   # Clock icon
+readonly COLOR_PURPLE=$'\033[38;2;189;147;249m'   # Clock icon and the time mark in the usage bar
 readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines
 readonly COLOR_WINDOW=$'\033[38;2;166;173;200m'   # Context window (blue-grey, no other cell uses it)
 readonly COLOR_EFFORT=$'\033[38;2;177;185;249m'   # Effort level (the lavender Claude Code gives inline code)
 readonly COLOR_DIM=$'\033[38;2;108;108;108m'      # Placeholders, zero counts, separators after the model
 readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present
+readonly COLOR_BAR_EMPTY=$'\033[38;2;70;70;70m'     # Empty part of both bars, darker than the dim text so it stays in the background
 readonly COLOR_BORDER_GRADIENT='170;170;170 70;70;70 170;170;170' # Box border, left to right: light grey, dark grey, light grey
 readonly COLOR_RESET=$'\033[0m'
 
@@ -102,9 +104,11 @@ readonly ICON_BAR_FILLED='󱑽'
 readonly ICON_BAR_CURRENT=''
 readonly ICON_BAR_EMPTY='󰼮'
 readonly ICON_USAGE_BAR_FILLED='▓'
+readonly ICON_USAGE_BAR_TWO_THIRDS='▒'
+readonly ICON_USAGE_BAR_THIRD='░'
+readonly ICON_USAGE_BAR_TIME='│'
 readonly ICON_USAGE_BAR_EMPTY='░'
 readonly ICON_DIFF_ARROWS='󰓢'
-readonly ICON_DIFF_SIGN=''
 readonly ICON_CLOCK='󱎫'
 readonly ICON_ZONE_FRESH='󰜗'
 readonly ICON_ZONE_WARM='󰖙'
@@ -120,10 +124,9 @@ readonly ICON_EFFORT_XHIGH='󰪤'
 readonly ICON_EFFORT_MAX='󰪥'
 readonly ICON_EFFORT_OTHER='󰺕'
 
-# The bar sets the model apart, the dot joins its two settings. It is the short
-# ASCII bar: │ fills the row's height and reads as a loose piece of the box.
-readonly ICON_MODEL_SEPARATOR='|'
-readonly ICON_EFFORT_SEPARATOR='·'
+# Between the model, its window and the effort level. Dotted: a solid │ fills the
+# row's height and reads as a loose piece of the box.
+readonly ICON_MODEL_SEPARATOR=''
 
 # The effort, zone and clock icons share a column. The bars reach it, so it is
 # also what sets their length: 10 cells at least, more when the model row needs it.
@@ -132,6 +135,12 @@ readonly SEPARATOR_WIDTH=3 # A separator and the space on each side
 readonly PERCENT_WIDTH=3 # "NN%"
 
 readonly MAX_BRANCH_LENGTH=40
+# Where each context zone starts, in % of the window (see the header)
+readonly ZONE_WARM=20
+readonly ZONE_HEAVY=40
+readonly ZONE_COMPACT=60
+
+readonly USAGE_WINDOW_SECONDS=18000 # The 5 hours of .rate_limits.five_hour
 
 readonly ICON_SEPARATOR_LINE='─'
 readonly ICON_SEPARATOR_T_TOP='┬'
@@ -443,27 +452,48 @@ format_relative_time() {
 }
 
 ################################################################################
+# Set REPLY to the gradient color of a context percentage. The gradient follows the
+# zones instead of the whole bar: greens in fresh, yellows in warm, oranges in
+# heavy, and red where compact! starts, so the bar and the word beside it agree.
+# Not printed: a subshell per cell would add that many forks to every repaint.
+################################################################################
+get_context_color() {
+    local percent="$1"
+    local index=9
+    if (( percent < ZONE_WARM )); then
+        index=$(( percent * 3 / ZONE_WARM ))
+    elif (( percent < ZONE_HEAVY )); then
+        index=$(( 3 + (percent - ZONE_WARM) * 3 / (ZONE_HEAVY - ZONE_WARM) ))
+    elif (( percent < ZONE_COMPACT )); then
+        index=$(( 6 + (percent - ZONE_HEAVY) * 2 / (ZONE_COMPACT - ZONE_HEAVY) ))
+    fi
+    REPLY="${GRADIENT_COLORS[$index]}"
+}
+
+################################################################################
 # Generate context usage bar with gradient colors, $2 cells long
+#
+# The arrow sits in the cell the percentage falls in, so the count rounds down,
+# and takes the color of the percentage. Only a full bar has no arrow.
 ################################################################################
 generate_context_bar() {
     local percent="${1:-0}"
     local bar_length="${2:-$MIN_BAR_LENGTH}"
-    local filled=$(( (percent * bar_length + 50) / 100 ))
+    local filled=$(( percent * bar_length / 100 ))
     [[ $filled -gt $bar_length ]] && filled=$bar_length
     [[ $filled -lt 0 ]] && filled=0
 
     local bar=""
-    local i color_idx
+    local i
     for ((i=0; i<filled; i++)); do
-        color_idx=$(( i * 10 / bar_length ))
-        bar+="${GRADIENT_COLORS[$color_idx]}${ICON_BAR_FILLED}"
+        get_context_color $(( i * 100 / bar_length ))
+        bar+="${REPLY}${ICON_BAR_FILLED}"
     done
     if [[ $filled -lt $bar_length ]]; then
-        color_idx=$(( filled * 10 / bar_length ))
-        [[ $color_idx -gt 9 ]] && color_idx=9
-        bar+="${GRADIENT_COLORS[$color_idx]}${ICON_BAR_CURRENT}"
+        get_context_color "$percent"
+        bar+="${REPLY}${ICON_BAR_CURRENT}"
     fi
-    bar+="${COLOR_DIM}"
+    bar+="${COLOR_BAR_EMPTY}"
     for ((i=filled+1; i<bar_length; i++)); do
         bar+="${ICON_BAR_EMPTY}"
     done
@@ -473,29 +503,63 @@ generate_context_bar() {
 
 ################################################################################
 # Generate usage bar with block characters, $2 cells long
+#
+# Each cell fills in thirds (░ ▒ ▓ in colour), so 13 cells make 39 steps. Any use
+# at all paints the first third, or a low percentage would look like none.
+# $3 is the share of the 5-hour window already gone, empty when unknown. A line
+# marks it: colour past the line means using it up faster than it lasts. It stays
+# out of the first cell until the colour goes past it, or it would hide all of it.
 ################################################################################
 generate_usage_bar() {
     local percent="${1:-0}"
     local bar_length="${2:-$MIN_BAR_LENGTH}"
-    local filled=$(( (percent * bar_length + 50) / 100 ))
-    [[ $filled -gt $bar_length ]] && filled=$bar_length
-    [[ $filled -lt 0 ]] && filled=0
+    local elapsed="${3:-}"
+    local total=$(( bar_length * 3 ))
+    local thirds=$(( (percent * total + 50) / 100 ))
+    (( percent > 0 && thirds == 0 )) && thirds=1
+    [[ $thirds -gt $total ]] && thirds=$total
+    [[ $thirds -lt 0 ]] && thirds=0
+
+    local mark=-1
+    if [[ -n "$elapsed" ]]; then
+        mark=$(( elapsed * bar_length / 100 ))
+        [[ $mark -ge $bar_length ]] && mark=$(( bar_length - 1 ))
+        (( mark == 0 && thirds <= 3 )) && mark=-1
+    fi
 
     local bar=""
-    local i
-    for ((i=0; i<filled; i++)); do
-        bar+="${GRADIENT_COLORS[$(( i * 10 / bar_length ))]}${ICON_USAGE_BAR_FILLED}"
-    done
-    bar+="${COLOR_DIM}"
-    for ((i=filled; i<bar_length; i++)); do
-        bar+="${ICON_USAGE_BAR_EMPTY}"
+    local i color
+    for ((i=0; i<bar_length; i++)); do
+        color="${GRADIENT_COLORS[$(( i * 10 / bar_length ))]}"
+        if (( i == mark )); then
+            bar+="${COLOR_PURPLE}${ICON_USAGE_BAR_TIME}"
+        elif (( thirds >= (i + 1) * 3 )); then
+            bar+="${color}${ICON_USAGE_BAR_FILLED}"
+        elif (( thirds == i * 3 + 2 )); then
+            bar+="${color}${ICON_USAGE_BAR_TWO_THIRDS}"
+        elif (( thirds == i * 3 + 1 )); then
+            bar+="${color}${ICON_USAGE_BAR_THIRD}"
+        else
+            bar+="${COLOR_BAR_EMPTY}${ICON_USAGE_BAR_EMPTY}"
+        fi
     done
     bar+="${COLOR_RESET}"
     printf '%s' "$bar"
 }
 
 ################################################################################
-# Get color for current percentage
+# Print the share of the 5-hour window already gone (0-100), from its reset epoch
+################################################################################
+window_elapsed_percent() {
+    local target_epoch="${1%.*}"
+    local left=$(( target_epoch - $(date +%s) ))
+    [[ $left -lt 0 ]] && left=0
+    [[ $left -gt $USAGE_WINDOW_SECONDS ]] && left=$USAGE_WINDOW_SECONDS
+    printf '%d' $(( (USAGE_WINDOW_SECONDS - left) * 100 / USAGE_WINDOW_SECONDS ))
+}
+
+################################################################################
+# Get color for the usage percentage
 ################################################################################
 get_percent_color() {
     local percent="${1:-0}"
@@ -531,10 +595,10 @@ build_diff_cell() {
     [[ "$added" -gt 0 ]] && added_color="$COLOR_GREEN"
     [[ "$deleted" -gt 0 ]] && deleted_color="$COLOR_RED"
     (( added > 0 || deleted > 0 )) && arrows_color="$COLOR_DIM_BRIGHT"
-    printf '%s%d+%s%s%s%s%s%s%s-%d%s' \
-        "$added_color" "$added" "$ICON_DIFF_SIGN" "$COLOR_RESET" \
-        "$arrows_color" "$ICON_DIFF_ARROWS" "$COLOR_RESET" \
-        "$deleted_color" "$ICON_DIFF_SIGN" "$deleted" "$COLOR_RESET"
+    printf '%s%d+ %s%s %s-%d%s' \
+        "$added_color" "$added" \
+        "$arrows_color" "$ICON_DIFF_ARROWS" \
+        "$deleted_color" "$deleted" "$COLOR_RESET"
 }
 
 ################################################################################
@@ -708,9 +772,10 @@ build_usage_cell() {
     local session_int=${session_pct%.*}
     session_int=${session_int:-0}
 
-    local session_color session_bar
+    local session_color session_bar elapsed=""
+    [[ -n "$session_reset" ]] && elapsed=$(window_elapsed_percent "$session_reset")
     session_color=$(get_percent_color "$session_int")
-    session_bar=$(generate_usage_bar "$session_int" "$(bar_length_for "$session_int" "$icon_column")")
+    session_bar=$(generate_usage_bar "$session_int" "$(bar_length_for "$session_int" "$icon_column")" "$elapsed")
 
     printf '%s %s' "$(format_percent "$session_int" "$session_color")" "$session_bar"
 
@@ -772,9 +837,7 @@ format_statusline() {
     local model_width=$(( 2 + ${#model_name} ))
     local window
     window=$(format_window "$context_window")
-    local effort_separator="$ICON_MODEL_SEPARATOR"
     if [[ -n "$window" ]]; then
-        effort_separator="$ICON_EFFORT_SEPARATOR"
         right_1+=$(printf ' %s%s %s%s%s' "$COLOR_DIM" "$ICON_MODEL_SEPARATOR" "$COLOR_WINDOW" "$window" "$COLOR_RESET")
         model_width=$(( model_width + SEPARATOR_WIDTH + ${#window} ))
     fi
@@ -785,19 +848,20 @@ format_statusline() {
     local icon_column=$(( PERCENT_WIDTH + 1 + MIN_BAR_LENGTH + 1 ))
     if [[ -n "$effort_level" ]]; then
         (( model_width + SEPARATOR_WIDTH > icon_column )) && icon_column=$(( model_width + SEPARATOR_WIDTH ))
-        right_1+=$(printf '%*s%s%s %s' $(( icon_column - model_width - 2 )) '' "$COLOR_DIM" "$effort_separator" "$(build_effort_tag "$effort_level")")
+        right_1+=$(printf '%*s%s%s %s' $(( icon_column - model_width - 2 )) '' "$COLOR_DIM" "$ICON_MODEL_SEPARATOR" "$(build_effort_tag "$effort_level")")
     fi
 
     local context_bar percent_color
     context_bar=$(generate_context_bar "$percent_int" "$(bar_length_for "$percent_int" "$icon_column")")
-    percent_color=$(get_percent_color "$percent_int")
+    get_context_color "$percent_int"
+    percent_color="$REPLY"
     local right_2
     right_2=$(printf '%s %s' "$(format_percent "$percent_int" "$percent_color")" "$context_bar")
 
     local zone_icon zone_text zone_color
-    if   (( percent_int < 20 )); then zone_icon="$ICON_ZONE_FRESH";   zone_text="fresh";    zone_color="$COLOR_CYAN"
-    elif (( percent_int < 40 )); then zone_icon="$ICON_ZONE_WARM";    zone_text="warm";     zone_color="$COLOR_YELLOW"
-    elif (( percent_int < 60 )); then zone_icon="$ICON_ZONE_HEAVY";   zone_text="heavy";    zone_color="$COLOR_ORANGE"
+    if   (( percent_int < ZONE_WARM )); then zone_icon="$ICON_ZONE_FRESH";   zone_text="fresh";    zone_color="$COLOR_CYAN"
+    elif (( percent_int < ZONE_HEAVY )); then zone_icon="$ICON_ZONE_WARM";    zone_text="warm";     zone_color="$COLOR_YELLOW"
+    elif (( percent_int < ZONE_COMPACT )); then zone_icon="$ICON_ZONE_HEAVY";   zone_text="heavy";    zone_color="$COLOR_ORANGE"
     else                              zone_icon="$ICON_ZONE_COMPACT"; zone_text="compact!"; zone_color="$COLOR_RED"
     fi
     right_2+=$(printf ' %s%s %s%s' "$zone_color" "$zone_icon" "$zone_text" "$COLOR_RESET")

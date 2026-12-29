@@ -12,6 +12,9 @@ state, diff stats, the model with its context window and effort level, a context
 and the 5-hour usage bar with its reset countdown. The effort, zone and clock icons share a column, and
 both bars grow to reach it when the model row is longer.
 
+The usage bar fills in thirds of a cell, and a purple line in it marks how much of the 5 hours has gone.
+Colour past the line means the quota is going faster than the window.
+
 The context bar measures tokens against the model's whole window:
 
 | Zone | Tokens, on a 1M window |
@@ -20,6 +23,8 @@ The context bar measures tokens against the model's whole window:
 | warm | 200K to 400K, the window Claude Code's `auto` auto-compaction is tuned to |
 | heavy | 400K to 600K |
 | `compact!` | 600K and beyond |
+
+The colour of the bar follows the zone, green to red, and red starts at `compact!`.
 
 `autoCompactWindow` is set to 1M in `settings.json`, so compacting is a manual call and
 auto-compaction is only a safety net.
