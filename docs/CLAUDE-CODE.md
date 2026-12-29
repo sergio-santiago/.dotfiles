@@ -12,8 +12,15 @@ state, diff stats, the model with its context window and effort level, a context
 and the 5-hour usage bar with its reset countdown. The effort, zone and clock icons share a column, and
 both bars grow to reach it when the model row is longer.
 
+The branch cell counts what git has pending: `=` conflicts, `+` staged, `!` modified, `?` untracked, `⇡`
+ahead, `⇣` behind and `$` stashed. They are grey, so the branch reads first. A merge, cherry-pick, revert
+or rebase left halfway shows its name in orange.
+
 The usage bar fills in thirds of a cell, and a purple line in it marks how much of the 5 hours has gone.
 Colour past the line means the quota is going faster than the window.
+
+`refreshInterval` in `settings.json` redraws it every 60 seconds, so the countdown and the purple line keep
+moving while the session is idle.
 
 The context bar measures tokens against the model's whole window:
 

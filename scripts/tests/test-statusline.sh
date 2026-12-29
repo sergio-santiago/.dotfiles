@@ -17,6 +17,10 @@
 #
 # The context cases check that the bar measures tokens against the model's whole
 # window, and where each zone starts.
+#
+# The git cases build one throwaway repository per state and read the branch and
+# diff cells. The rest feed the script what a real session can: decimals, a reset
+# in the past, odd folder names, no lolcat, no locale and broken JSON.
 ################################################################################
 
 # Alone, without the runner's scratch directory, a case would write to real paths.
@@ -59,6 +63,9 @@ SL_CASES=(
   "root-language-wins|PYTHON|pyproject.toml web/symfony.lock"
   "nested-ts-stays-root-only|NODE|package.json web/tsconfig.json"
   "hidden-subdir-ignored|NODE|package.json .cache/Cargo.toml"
+  "nested-rails-path|RAILS|api/bin/rails package.json"
+  "nested-glob|CSHARP|src/App.csproj package.json"
+  "brackets-[id]|KOTLIN|Main.kt"
 )
 
 for c in "${SL_CASES[@]}"; do
@@ -83,7 +90,7 @@ SL_GOT="$(cd "$SL_BAIT" && bash -c '
 
 for c in "${SL_CASES[@]}"; do
   IFS='|' read -r name want _ <<< "$c"
-  got="$(sed -n "s/^$name=//p" <<< "$SL_GOT")"
+  got="$(awk -v n="$name=" 'index($0, n) == 1 { print substr($0, length(n) + 1) }' <<< "$SL_GOT")"
   it "$name → ${want:-nothing}"
   assert_eq "$want" "$got"
 done
@@ -174,8 +181,8 @@ assert_contains "$(sl_context 200000 1000000)" "warm"
 it "heavy starts at 400K, past the window Anthropic tunes auto to"
 assert_contains "$(sl_context 400000 1000000)" "heavy"
 
-it "and stays heavy just under 600K"
-assert_contains "$(sl_context 590000 1000000)" "heavy"
+it "and stays heavy up to the last token under 600K"
+assert_contains "$(sl_context 599999 1000000)" "heavy"
 
 it "compact! starts at 600K"
 assert_contains "$(sl_context 600000 1000000)" "compact!"
@@ -333,3 +340,115 @@ done
 it "the empty part of both bars is the same grey"
 assert_eq "1 1" "$(bash -c 'source "$1"
   for bar in "$(generate_context_bar 0 10)" "$(generate_usage_bar 0 10)"; do grep -cF "$COLOR_BAR_EMPTY" <<< "$bar"; done' _ "$STATUSLINE" | xargs)"
+
+# ── Git ──────────────────────────────────────────────────────────────────────
+# One repository per state, with no user or system git config behind it.
+SL_GIT="$(mktemp -d "$SCRATCH/statusline-git.XXXXXX")"
+(
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+  cd "$SL_GIT" || exit
+  sl_repo() { git init -q -b main "$1"; printf 'a\nb\n' > "$1/f"; git -C "$1" add f; git -C "$1" commit -qm 1; }
+  sl_fork() { # a repo whose branches main and other change the same line
+    sl_repo "$1"
+    git -C "$1" checkout -qb other; echo X > "$1/f"; git -C "$1" commit -qam 2
+    git -C "$1" checkout -q main; echo Y > "$1/f"; git -C "$1" commit -qam 3
+  }
+  sl_repo clean
+  mkdir none
+  git init -q -b main unborn; printf '1\n2\n' > unborn/n; git -C unborn add n
+  sl_repo detached; git -C detached checkout -q --detach
+  sl_fork merge; git -C merge merge other
+  sl_fork cherry; git -C cherry cherry-pick other
+  sl_fork revert; echo Z > revert/f; git -C revert commit -qam 4; git -C revert revert HEAD~1
+  sl_fork rebase; git -C rebase checkout -q other; git -C rebase rebase main
+  sl_repo files; echo 1 > files/g; echo 1 > files/h; git -C files add g h; git -C files commit -qm 2
+  echo 2 >> files/g; git -C files add g; echo 3 >> files/g; echo 2 >> files/h; echo n > files/new
+  sl_repo intent; echo n > intent/new; git -C intent add -N new
+  sl_repo type; rm type/f; ln -s /tmp type/f
+  sl_repo stash; echo c >> stash/f; git -C stash stash; echo d >> stash/f; git -C stash stash
+  git init -q --bare origin.git; sl_repo ahead; git -C ahead remote add origin ../origin.git
+  echo c >> ahead/f; git -C ahead commit -qam 2; git -C ahead push -qu origin main
+  git -C ahead reset -q --hard HEAD~1
+  for i in 1 2; do echo "$i" >> ahead/f; git -C ahead commit -qam "$i"; done
+  sl_repo long; git -C long checkout -qb feature/a-branch-name-well-over-forty-characters-long
+  sl_repo worktree-main; git -C worktree-main worktree add -q ../worktree -b feature/wt
+  sl_repo 'back\slash'
+  sl_repo "$(printf 'cafe\xcc\x81')"
+) > /dev/null 2>&1
+
+# "<repo>=<branch cell> / <added>:<deleted>", the glyphs printed as an O
+SL_GIT_GOT="$(cd "$SL_BAIT" && GIT_CONFIG_GLOBAL=/dev/null bash -c '
+  source "$1"; shift
+  for d in "$@"; do info="$(get_git_info "$d")"; printf "%s=%s / %s\n" "$(basename "$d")" "$info" "$(get_diff_stats "$d")"; done
+' _ "$STATUSLINE" "$SL_GIT"/* | python3 -c '
+import re, sys
+print(re.sub("[\ue000-\uf8ff\U000f0000-\U0010fffd]", "O", re.sub(r"\x1b\[[0-9;]*m", "", sys.stdin.read())))')"
+
+SL_GIT_CASES=(
+  "clean|O main / 0:0"
+  "none| / 0:0"
+  "unborn|O main +1 / 2:0"
+  "detached|O DETACHED / 0:0"
+  "merge|O main O MERGING =1 / 4:0"
+  "cherry|O main O CHERRY-PICK =1 / 4:0"
+  "revert|O main O REVERTING =1 / 5:0"
+  "rebase|O REBASING =1 / 4:0"
+  "files|O main +1 !2 ?1 / 3:0"
+  "intent|O main !1 / 1:0"
+  "type|O main !1 / 1:2"
+  "stash|O main \$2 / 0:0"
+  "ahead|O main ⇡2 ⇣1 / 0:0"
+  "long|O feature/a-branch-name-well-over-forty-c… / 0:0"
+  "worktree|O feature/wt / 0:0"
+)
+for entry in "${SL_GIT_CASES[@]}"; do
+  IFS="|" read -r name want <<< "$entry"
+  it "git $name: reads $want"
+  assert_eq "$want" "$(sed -n "s/^$name=//p" <<< "$SL_GIT_GOT")"
+done
+
+it "the branch is yellow, a state left halfway orange and the counts grey"
+assert_eq "yes" "$(GIT_CONFIG_GLOBAL=/dev/null bash -c 'source "$1"
+  [[ "$(get_git_info "$2")" == "$COLOR_YELLOW$ICON_GIT_BRANCH"main" $COLOR_ORANGE$ICON_GIT_MERGING MERGING$COLOR_DIM_BRIGHT =1" ]] && echo yes' _ "$STATUSLINE" "$SL_GIT/merge")"
+
+it "a render leaves the index of the repository alone"
+touch -t 203001010000 "$SL_GIT/clean/f"
+SL_INDEX="$(cksum < "$SL_GIT/clean/.git/index")"
+sl_render "$SL_GIT/clean" 70000 '{}' > /dev/null
+assert_eq "$SL_INDEX" "$(cksum < "$SL_GIT/clean/.git/index")"
+
+it "a folder with a backslash keeps its name and its repository"
+OUT="$(sl_render "$SL_GIT/back\\\\slash" 70000 '{}')"
+assert_eq "1 1" "$(sed -n 2p <<< "$OUT" | grep -cF ' back\slash ') $(sed -n 3p <<< "$OUT" | grep -c ' main ')"
+
+it "an accent stored apart from its letter takes no cell"
+# In NFD the accent is a character of its own, so the row holds one more than the rest
+assert_eq 1 "$(sl_render "$SL_GIT/$(printf 'cafe\xcc\x81')" 70000 '{}' | python3 -c '
+import sys, unicodedata
+print(len({sum(not unicodedata.combining(c) for c in l) for l in sys.stdin.read().splitlines()}))')"
+
+# ── What a session can send ──────────────────────────────────────────────────
+# percentage as it arrives, expected number
+for entry in "0|00%" "0.4|01%" "28.999999999999996|29%" "57.99999999999999|58%" "99.4|99%" "150|150%"; do
+  IFS="|" read -r pct want <<< "$entry"
+  it "usage $pct reads $want"
+  assert_contains "$(sl_render "$SL_SHORT" 70000 "{\"five_hour\":{\"used_percentage\":$pct}}" | sed -n 4p)" " $want "
+done
+
+it "the countdown reads in hours and minutes, and stays at 0m once the reset is past"
+assert_eq "0m 0m 59m 1h00m 2h05m" "$(bash -c 'source "$1"
+  date() { echo 1000000; } # a fixed now, so no case sits on the edge of a second
+  for left in -60 59 3599 3600 7500.9; do printf "%s " "$(format_relative_time "$((1000000 + ${left%.*})).9")"; done' _ "$STATUSLINE" | xargs)"
+
+SL_BIN="$(mktemp -d "$SCRATCH/statusline-bin.XXXXXX")"
+printf '#!/bin/sh\nexit 1\n' > "$SL_BIN/lolcat"; chmod +x "$SL_BIN/lolcat"
+it "a lolcat that fails leaves the model name in plain green"
+assert_contains "$(PATH="$SL_BIN:$PATH" sl_render "$SL_SHORT" 70000 '{}')" " Opus "
+
+it "with no locale the model name is still there and the rows line up"
+OUT="$(unset LANG LC_ALL LC_CTYPE; sl_render "$SL_SHORT" 70000 '{}')"
+assert_eq "1 1" "$(grep -c ' Opus ' <<< "$OUT") $(sl_geometry <<< "$OUT" | sort -u | grep -c .)"
+
+it "broken JSON exits with an error and draws nothing"
+assert_eq "1:" "$(OUT="$(bash "$STATUSLINE" <<< '{"model":' 2>/dev/null)"; echo "$?:$OUT")"

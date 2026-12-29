@@ -66,20 +66,27 @@ set -euo pipefail
 # Read-only from here: skip the optional index refresh that status would write.
 export GIT_OPTIONAL_LOCKS=0
 
+# Without a UTF-8 locale lolcat drops the model name and ${#text} counts bytes, not
+# characters. A terminal sets one, a session started some other way may not.
+case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+    *[Uu][Tt][Ff]8*|*[Uu][Tt][Ff]-8*) ;;
+    *) export LC_ALL=en_US.UTF-8 ;;
+esac
+
 ################################################################################
 # Color definitions (real ESC bytes via $'...')
 ################################################################################
 readonly COLOR_BLUE=$'\033[38;2;104;213;255m'     # Folder name
 readonly COLOR_CYAN=$'\033[38;2;127;255;212m'     # Fresh context zone (matches starship docker)
-readonly COLOR_YELLOW=$'\033[38;2;255;236;153m'   # Git branch (normal)
-readonly COLOR_ORANGE=$'\033[38;2;255;184;108m'   # Git special states
+readonly COLOR_YELLOW=$'\033[38;2;255;236;153m'   # Git branch (normal), warm context zone
+readonly COLOR_ORANGE=$'\033[38;2;255;184;108m'   # Git special states, heavy context zone
 readonly COLOR_GREEN=$'\033[38;2;68;243;115m'     # Added lines / fallback model
 readonly COLOR_PURPLE=$'\033[38;2;189;147;249m'   # Clock icon and the time mark in the usage bar
-readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines
+readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines, compact! context zone
 readonly COLOR_WINDOW=$'\033[38;2;166;173;200m'   # Context window (blue-grey, no other cell uses it)
 readonly COLOR_EFFORT=$'\033[38;2;177;185;249m'   # Effort level (the lavender Claude Code gives inline code)
-readonly COLOR_DIM=$'\033[38;2;108;108;108m'      # Placeholders, zero counts, separators after the model
-readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present
+readonly COLOR_DIM=$'\033[38;2;108;108;108m'      # Placeholders, zero counts, leading zeros, separators after the model
+readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present, git counts after the branch
 readonly COLOR_BAR_EMPTY=$'\033[38;2;70;70;70m'     # Empty part of both bars, darker than the dim text so it stays in the background
 readonly COLOR_BORDER_GRADIENT='170;170;170 70;70;70 170;170;170' # Box border, left to right: light grey, dark grey, light grey
 readonly COLOR_RESET=$'\033[0m'
@@ -92,8 +99,10 @@ readonly ICON_GIT_BRANCH="󰘬 "
 readonly ICON_GIT_REBASING=""
 readonly ICON_GIT_MERGING=""
 readonly ICON_GIT_CHERRY=""
+readonly ICON_GIT_REVERTING=""
 readonly ICON_GIT_DETACHED="󰃻"
 readonly ICON_AI="󰧑"
+readonly ICON_CONFLICT="="
 readonly ICON_STAGED="+"
 readonly ICON_MODIFIED="!"
 readonly ICON_UNTRACKED="?"
@@ -267,17 +276,37 @@ readonly LANG_MARKERS=(
 # the root. The ones before it are also looked for one level down.
 readonly ROOT_ONLY_FROM="DENO"
 
-# Succeeds when the entry in $2 has a marker present in $1
+# Prints the path of each marker found directly in the given directories, one per line.
+# One find for every marker and directory: a glob per marker and subdirectory took
+# 8.5 ms per subdirectory, so a folder with 200 of them needed almost 2 seconds.
+list_markers() {
+    local entry marker markers tests=()
+    for entry in "${LANG_MARKERS[@]}"; do
+        # read, not an unquoted expansion, which would glob the markers against
+        # this process's cwd
+        read -ra markers <<< "${entry##*|}"
+        for marker in "${markers[@]}"; do
+            [[ "$marker" == */* ]] || tests+=(-o -name "$marker")
+        done
+    done
+    find -L "$@" -mindepth 1 -maxdepth 1 \( "${tests[@]:1}" \) 2>/dev/null || true
+}
+
+# Succeeds when the entry in $1 has a marker among the paths in $2 (from
+# list_markers), or as a path inside one of the directories that follow
 entry_matches() {
-    local dir="$1" entry="$2" marker markers
-    # read, not an unquoted expansion, which would glob the markers against
-    # this process's cwd before they ever reached $dir
+    local entry="$1" found="$2" marker markers dir
+    shift 2
     read -ra markers <<< "${entry##*|}"
     for marker in "${markers[@]}"; do
-        if [[ "$marker" == *'*'* ]]; then
-            compgen -G "$dir/$marker" >/dev/null 2>&1 && return 0
+        if [[ "$marker" == */* ]]; then
+            for dir in "$@"; do
+                [[ -e "$dir/$marker" ]] && return 0
+            done
         else
-            [[ -e "$dir/$marker" ]] && return 0
+            # Unquoted on purpose, so the * of a marker works as one
+            # shellcheck disable=SC2053
+            [[ "$found"$'\n' == */$marker$'\n'* ]] && return 0
         fi
     done
     return 1
@@ -291,22 +320,26 @@ entry_matches() {
 # Within each pass the table order decides, as before.
 find_lang_entry() {
     local dir="${1:-.}"
-    local entry sub root_only=0
+    local entry found sub sub_found subs=() root_only=0
+    found=$(list_markers "$dir")
     for entry in "${LANG_MARKERS[@]}"; do
         [[ "${entry%%|*}" == "$ROOT_ONLY_FROM" ]] && break
-        entry_matches "$dir" "$entry" && { printf '%s' "$entry"; return; }
+        entry_matches "$entry" "$found" "$dir" && { printf '%s' "$entry"; return; }
     done
-    for entry in "${LANG_MARKERS[@]}"; do
-        [[ "${entry%%|*}" == "$ROOT_ONLY_FROM" ]] && break
-        for sub in "$dir"/*/; do
-            [[ -d "$sub" ]] || continue
-            entry_matches "${sub%/}" "$entry" && { printf '%s' "$entry"; return; }
+    for sub in "$dir"/*/; do
+        [[ -d "$sub" ]] && subs+=("${sub%/}")
+    done
+    if (( ${#subs[@]} > 0 )); then
+        sub_found=$(list_markers "${subs[@]}")
+        for entry in "${LANG_MARKERS[@]}"; do
+            [[ "${entry%%|*}" == "$ROOT_ONLY_FROM" ]] && break
+            entry_matches "$entry" "$sub_found" "${subs[@]}" && { printf '%s' "$entry"; return; }
         done
-    done
+    fi
     for entry in "${LANG_MARKERS[@]}"; do
         [[ "${entry%%|*}" == "$ROOT_ONLY_FROM" ]] && root_only=1
         (( root_only )) || continue
-        entry_matches "$dir" "$entry" && { printf '%s' "$entry"; return; }
+        entry_matches "$entry" "$found" "$dir" && { printf '%s' "$entry"; return; }
     done
 }
 
@@ -327,7 +360,8 @@ detect_language() {
 
 ################################################################################
 # Extract git information with detailed status
-# Output format: "{color}:{content}" (colon-separated)
+# Output: the branch in yellow, a state left halfway in orange and the counts in grey,
+# or nothing outside a repository
 ################################################################################
 get_git_info() {
     # The session's directory, passed in and given to every git invocation. Run in
@@ -347,54 +381,58 @@ get_git_info() {
         return
     fi
 
-    local branch branch_icon git_color
-    branch=$(git -C "$dir" branch --show-current 2>/dev/null || echo "")
+    # One status call gives the branch, the counts against the upstream, the stash and
+    # the files. In this format an unchanged side is a dot and a conflict its own line.
+    local branch="" ahead=0 behind=0 stash_count=0
+    local conflicts=0 staged=0 modified=0 untracked=0
+    local line
+    while IFS= read -r line; do
+        case "$line" in
+            "# branch.head "*) branch="${line#\# branch.head }" ;;
+            "# branch.ab "*)
+                read -r ahead behind <<< "${line#\# branch.ab }"
+                ahead="${ahead#+}"
+                behind="${behind#-}"
+                ;;
+            "# stash "*) stash_count="${line#\# stash }" ;;
+            "u "*)  conflicts=$(( conflicts + 1 )) ;;
+            "? "*)  untracked=$(( untracked + 1 )) ;;
+            [12]" "*)
+                [[ "${line:2:1}" != "." ]] && staged=$(( staged + 1 ))
+                [[ "${line:3:1}" != "." ]] && modified=$(( modified + 1 ))
+                ;;
+        esac
+    done < <(git -C "$dir" status --porcelain=v2 --branch --show-stash 2>/dev/null)
+
+    if [[ "$branch" == "(detached)" ]]; then
+        branch=""
+    elif [[ -z "$branch" ]]; then
+        # No status in a bare repository or inside .git
+        branch=$(git -C "$dir" branch --show-current 2>/dev/null || true)
+    fi
     if (( ${#branch} > MAX_BRANCH_LENGTH )); then
         branch="${branch:0:MAX_BRANCH_LENGTH-1}…"
     fi
-    git_color="${COLOR_YELLOW}"
-    branch_icon="${ICON_GIT_BRANCH}"
 
-    if [[ -z "$branch" ]]; then
-        git_color="${COLOR_ORANGE}"
-        branch_icon=""
-        if [[ -d "${git_dir}/rebase-merge" ]] || [[ -d "${git_dir}/rebase-apply" ]]; then
-            branch="${ICON_GIT_REBASING} REBASING"
-        elif [[ -f "${git_dir}/MERGE_HEAD" ]]; then
-            branch="${ICON_GIT_MERGING} MERGING"
-        elif [[ -f "${git_dir}/CHERRY_PICK_HEAD" ]]; then
-            branch="${ICON_GIT_CHERRY} CHERRY-PICK"
-        else
-            branch="${ICON_GIT_DETACHED} DETACHED"
-        fi
+    # A rebase detaches HEAD, the other three usually stay on the branch
+    local state=""
+    if [[ -d "${git_dir}/rebase-merge" || -d "${git_dir}/rebase-apply" ]]; then
+        state="${ICON_GIT_REBASING} REBASING"
+    elif [[ -f "${git_dir}/MERGE_HEAD" ]]; then
+        state="${ICON_GIT_MERGING} MERGING"
+    elif [[ -f "${git_dir}/CHERRY_PICK_HEAD" ]]; then
+        state="${ICON_GIT_CHERRY} CHERRY-PICK"
+    elif [[ -f "${git_dir}/REVERT_HEAD" ]]; then
+        state="${ICON_GIT_REVERTING} REVERTING"
+    elif [[ -z "$branch" ]]; then
+        state="${ICON_GIT_DETACHED} DETACHED"
     fi
 
-    local staged=0 modified=0 untracked=0
-    while IFS= read -r line; do
-        local index_status="${line:0:1}"
-        local work_tree_status="${line:1:1}"
-        [[ "$index_status" != " " && "$index_status" != "?" ]] && ((staged++))
-        [[ "$work_tree_status" == "M" || "$work_tree_status" == "D" ]] && ((modified++))
-        [[ "$index_status" == "?" && "$work_tree_status" == "?" ]] && ((untracked++))
-    done < <(git -C "$dir" status --porcelain 2>/dev/null)
-
-    local ahead=0 behind=0
-    local upstream
-    upstream=$(git -C "$dir" rev-parse --abbrev-ref '@{upstream}' 2>/dev/null || echo "")
-    if [[ -n "$upstream" ]]; then
-        local counts
-        counts=$(git -C "$dir" rev-list --left-right --count HEAD..."$upstream" 2>/dev/null || echo "0	0")
-        read -r ahead behind <<< "$counts"
-        ahead=${ahead:-0}
-        behind=${behind:-0}
-    fi
-
-    local stash_count=0
-    if git -C "$dir" rev-parse --verify refs/stash &>/dev/null; then
-        stash_count=$(git -C "$dir" stash list 2>/dev/null | wc -l | tr -d ' ')
-    fi
+    [[ -n "$branch" ]] && branch="${COLOR_YELLOW}${ICON_GIT_BRANCH}${branch}"
+    [[ -n "$state" ]] && state="${branch:+ }${COLOR_ORANGE}${state}"
 
     local status_parts=""
+    [[ $conflicts -gt 0 ]] && status_parts="${status_parts} ${ICON_CONFLICT}${conflicts}"
     [[ $staged -gt 0 ]] && status_parts="${status_parts} ${ICON_STAGED}${staged}"
     [[ $modified -gt 0 ]] && status_parts="${status_parts} ${ICON_MODIFIED}${modified}"
     [[ $untracked -gt 0 ]] && status_parts="${status_parts} ${ICON_UNTRACKED}${untracked}"
@@ -402,7 +440,7 @@ get_git_info() {
     [[ $behind -gt 0 ]] && status_parts="${status_parts} ${ICON_BEHIND}${behind}"
     [[ $stash_count -gt 0 ]] && status_parts="${status_parts} ${ICON_STASH}${stash_count}"
 
-    echo "${git_color}:${branch_icon}${branch}${status_parts}"
+    echo "${branch}${state}${status_parts:+$COLOR_DIM_BRIGHT$status_parts}"
 }
 
 ################################################################################
@@ -412,19 +450,18 @@ get_git_info() {
 get_diff_stats() {
     local dir="${1:-.}"
     local added=0 deleted=0
-    if git -C "$dir" rev-parse --git-dir &>/dev/null; then
-        local stats
-        # diff-index, not `diff HEAD`: porcelain diff rewrites the index when it
-        # finishes even with GIT_OPTIONAL_LOCKS=0, and that still raced commits.
-        stats=$(git -C "$dir" diff-index --shortstat HEAD 2>/dev/null || true)
-        if [[ -n "$stats" ]]; then
-            if [[ "$stats" =~ ([0-9]+)[[:space:]]+insertion ]]; then
-                added="${BASH_REMATCH[1]}"
-            fi
-            if [[ "$stats" =~ ([0-9]+)[[:space:]]+deletion ]]; then
-                deleted="${BASH_REMATCH[1]}"
-            fi
-        fi
+    local stats
+    # diff-index, not `diff HEAD`: porcelain diff rewrites the index when it
+    # finishes even with GIT_OPTIONAL_LOCKS=0, and that still raced commits.
+    # Before the first commit there is no HEAD, so it compares with an empty tree.
+    stats=$(git -C "$dir" diff-index --shortstat HEAD 2>/dev/null) ||
+        stats=$(git -C "$dir" diff-index --shortstat "$(git -C "$dir" hash-object -t tree /dev/null 2>/dev/null)" 2>/dev/null) ||
+        stats=""
+    if [[ "$stats" =~ ([0-9]+)[[:space:]]+insertion ]]; then
+        added="${BASH_REMATCH[1]}"
+    fi
+    if [[ "$stats" =~ ([0-9]+)[[:space:]]+deletion ]]; then
+        deleted="${BASH_REMATCH[1]}"
     fi
     echo "${added}:${deleted}"
 }
@@ -629,7 +666,9 @@ def vwidth(s: str) -> int:
     w = 0
     for ch in s:
         cp = ord(ch)
-        if cp < 0x20:
+        # Control characters, and accents stored apart from their letter (macOS
+        # writes some file names that way): neither takes a cell
+        if cp < 0x20 or unicodedata.combining(ch):
             continue
         # Nerd Fonts BMP PUA + Supplementary PUA, single-cell in Nerd Fonts
         if 0xE000 <= cp <= 0xF8FF or 0xF0000 <= cp <= 0x10FFFD:
@@ -769,15 +808,12 @@ build_usage_cell() {
         return
     fi
 
-    local session_int=${session_pct%.*}
-    session_int=${session_int:-0}
-
     local session_color session_bar elapsed=""
     [[ -n "$session_reset" ]] && elapsed=$(window_elapsed_percent "$session_reset")
-    session_color=$(get_percent_color "$session_int")
-    session_bar=$(generate_usage_bar "$session_int" "$(bar_length_for "$session_int" "$icon_column")" "$elapsed")
+    session_color=$(get_percent_color "$session_pct")
+    session_bar=$(generate_usage_bar "$session_pct" "$(bar_length_for "$session_pct" "$icon_column")" "$elapsed")
 
-    printf '%s %s' "$(format_percent "$session_int" "$session_color")" "$session_bar"
+    printf '%s %s' "$(format_percent "$session_pct" "$session_color")" "$session_bar"
 
     if [[ -n "$session_reset" ]]; then
         local reset_time
@@ -815,9 +851,7 @@ format_statusline() {
 
     local left_2
     if [[ -n "$git_info" ]]; then
-        local git_color="${git_info%%:*}"
-        local git_content="${git_info#*:}"
-        left_2=$(printf '%s%s%s' "$git_color" "$git_content" "$COLOR_RESET")
+        left_2="${git_info}${COLOR_RESET}"
     else
         left_2=$(printf '%s%suntracked%s' "$COLOR_DIM" "$ICON_GIT_BRANCH" "$COLOR_RESET")
     fi
@@ -826,10 +860,12 @@ format_statusline() {
     left_3=$(build_diff_cell "$diff_added" "$diff_deleted")
 
     # ─────── RIGHT COLUMN ───────
-    local right_1
+    local right_1=""
     if command -v lolcat &>/dev/null; then
-        right_1=$(printf '%s %s' "$ICON_AI" "$model_name" | lolcat -f -p 0.2 -S 90)
-    else
+        right_1=$(printf '%s %s' "$ICON_AI" "$model_name" | lolcat -f -p 0.2 -S 90 2>/dev/null) || right_1=""
+    fi
+    # Without lolcat, or when it fails: an error here would blank the whole line
+    if [[ -z "$right_1" ]]; then
         right_1=$(printf '%s%s %s%s' "$COLOR_GREEN" "$ICON_AI" "$model_name" "$COLOR_RESET")
     fi
 
@@ -883,34 +919,38 @@ main() {
 
     local json_output model_name current_dir folder_name context_percent context_window effort_level session_pct session_reset
     json_output=$(echo "$input" | jq -r '
+        # The context rounds down, so a zone starts at its exact token count. The usage
+        # rounds to the nearest, as 0.58 * 100 arrives as 57.99, and any use is 1% at least.
         (.context_window.context_window_size // 0) as $window
         | [
         .model.display_name // "Claude",
         .workspace.current_dir // .cwd // ".",
-        (if $window > 0 then (.context_window.total_input_tokens // 0) * 100 / $window | round else 0 end),
+        (if $window > 0 then (.context_window.total_input_tokens // 0) * 100 / $window | floor else 0 end),
         $window,
         .effort.level // "",
-        .rate_limits.five_hour.used_percentage // "",
+        (.rate_limits.five_hour.used_percentage // "" | if type == "number" then (if . > 0 and . < 1 then 1 else round end) else . end),
         .rate_limits.five_hour.resets_at // ""
-    ] | @tsv')
+    ] | map(tostring) | join("\u001f")')
     # Split with parameter expansion rather than one `echo | cut` pipeline per
     # field. This runs on every repaint, and those cost ten forks and 10.4 ms against 0.22 ms
-    # here, measured over 20 renders. @tsv escapes any tab inside a value, so no
-    # field can contain the separator and the split is exact.
+    # here, measured over 20 renders. The separator is the ASCII unit separator, which
+    # no field contains. Not @tsv: it doubles the backslashes of a folder name, and
+    # that path does not exist.
     #
     # Not `read -r a b c d e f`: the last three fields are `// ""` and can be empty, and
     # IFS splitting collapses a run of trailing separators, which would leave
     # session_pct holding what session_reset should. Peeling one field at a time
     # keeps an empty field empty.
-    local rest="$json_output" tab=$'\t'
-    model_name="${rest%%"$tab"*}";      rest="${rest#*"$tab"}"
-    current_dir="${rest%%"$tab"*}";     rest="${rest#*"$tab"}"
-    context_percent="${rest%%"$tab"*}"; rest="${rest#*"$tab"}"
-    context_window="${rest%%"$tab"*}";  rest="${rest#*"$tab"}"
-    effort_level="${rest%%"$tab"*}";    rest="${rest#*"$tab"}"
-    session_pct="${rest%%"$tab"*}";     rest="${rest#*"$tab"}"
+    local rest="$json_output" sep=$'\x1f'
+    model_name="${rest%%"$sep"*}";      rest="${rest#*"$sep"}"
+    current_dir="${rest%%"$sep"*}";     rest="${rest#*"$sep"}"
+    context_percent="${rest%%"$sep"*}"; rest="${rest#*"$sep"}"
+    context_window="${rest%%"$sep"*}";  rest="${rest#*"$sep"}"
+    effort_level="${rest%%"$sep"*}";    rest="${rest#*"$sep"}"
+    session_pct="${rest%%"$sep"*}";     rest="${rest#*"$sep"}"
     session_reset="$rest"
     folder_name=$(basename "$current_dir")
+    folder_name="${folder_name//[[:cntrl:]]/?}" # A tab or a line break would tear the box
 
     local lang_icon
     lang_icon=$(detect_language "$current_dir")
@@ -925,7 +965,7 @@ main() {
 }
 
 
-# Sourced by the test suite to reach detect_language_name, so render only when run
+# Sourced by the test suite to reach single functions, so render only when run
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     main
 fi
