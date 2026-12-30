@@ -65,30 +65,47 @@ reviews the rest anyway.
 
 ### The cards
 
-A hook can write the text on top of the question, so each action says what it does before the command:
+A hook can write the text on top of the question, so each action says what it achieves before the command:
 
 ```
-╔════════════════════════════════════════════════════════════════════════════╗
-║ 🔀  MERGE A MASTER                                              🛑 CRÍTICO ║
-╚════════════════════════════════════════════════════════════════════════════╝
-  PR         #12 · web
-  Título     feat: reports in the chat
-  Cambios    3 archivos   +10 −2
-  CI         ✅ 20 bien
-  Review     ✅ aprobada
+   █▀▄▀█ █▀▀ █▀█ █▀▀ █▀▀                                       🛑 CRÍTICO
+   █ ▀ █ ██▄ █▀▄ █▄█ ██▄                                     PR #12 · web
+
+   ●━━━━━━━━━━━━━━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━ 🔀 ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄○
+   local                rama                   MASTER          producción
+
+
+   The chat shows every report, with a link to its conversation.
+
+   👀  Nadie la ha aprobado
+   ✅  La CI está bien
+
+   3 archivos  ·  feature/reports
 ```
+
+The order is always the same: the title, the route with the emoji where the action arrives, what it achieves,
+what could make you say no, and where. Only a critical action has big letters.
 
 | Reach | Meaning | Actions |
 |-------|---------|---------|
-| 🛑 CRÍTICO | main, production or hard to undo. Double line | merge, deploy and workflow runs, release, push to main, delete a remote branch or a repo, close a PR |
+| 🛑 CRÍTICO | main, production or hard to undo. Big letters | merge, deploy and workflow runs, release, push to main, delete a remote branch or a repo, close a PR |
 | 🔶 REMOTO | it reaches GitHub | open, edit or mark a PR as ready, comments, reviews, issues, push to a branch, cancel or rerun the CI |
 | 🔹 LOCAL | it stays on this computer | commit, rebase, `git branch -D` and `-f`, `git clean` |
 
-A `gh api` call that writes gets the card of what it does, and a read goes through. A text in a file is read
-and shown, and an edited description shows only the lines that change. A commit shows the first
-line of its message and its files, grouped by folder when there are more than six. A card holds 17 rows, so
-its title stays on screen, and says how many lines are missing. A title that does not fit, like a merge into a
-long branch, goes on in the next line of the box and takes its place from those rows.
+| Card | What it puts first |
+|------|--------------------|
+| commit | the whole message |
+| push | the commits, its PR, and whether a forced one drops commits of somebody else |
+| merge, ready | the summary of the PR (its box on top, or its first paragraph), conflicts, reviews and CI |
+| deploy | what has been merged since the last deploy to that environment |
+| open or edit a PR | the title and the summary, or the sections that change |
+| comment, reply | the comment it answers, and the whole text |
+| delete a branch, rebase | the commits that would be lost, or that move |
+| the rest | what Claude wrote about the command, marked as `Según Claude`, since nobody has checked it |
+
+A `gh api` call that writes gets the card of what it does, and a read goes through. A card holds 22 rows, so its
+title stays on screen. Only the text is ever cut, and the card says how many lines are missing. The commits of
+other people come from the last fetch, not from GitHub.
 
 A listed action mixed with other steps, or with its target in a variable, never reaches the question. The
 hook sends it back to Claude, which sends it again alone. That is also what keeps the hook small: it does not

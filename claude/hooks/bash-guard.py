@@ -208,13 +208,14 @@ def main():
                        "or `gh -R <owner/repo>` for the place, and a file with `--body-file` or `-F` for a long text. "
                        "Do every other step in separate calls, before or after.")
     elif decision == "ask":
+        found["said"] = sent.get("description") or ""
         try:
             signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError()))
             signal.alarm(SECONDS)
             reach, shown = card(found)
         except Exception as e:
             signal.alarm(0)
-            reach, shown = plain_card(found["name"], type(e).__name__)
+            reach, shown = plain_card(found, type(e).__name__)
         signal.alarm(0)
         answer("ask", reach, updatedInput={**sent, "description": shown})
 
