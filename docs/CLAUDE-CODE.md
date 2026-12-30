@@ -87,7 +87,8 @@ A hook can write the text on top of the question, so each action says what it do
 A `gh api` call that writes gets the card of what it does, and a read goes through. A text in a file is read
 and shown, and an edited description shows only the lines that change. A commit shows the first
 line of its message and its files, grouped by folder when there are more than six. A card holds 17 rows, so
-its title stays on screen, and says how many lines are missing.
+its title stays on screen, and says how many lines are missing. A title that does not fit, like a merge into a
+long branch, goes on in the next line of the box and takes its place from those rows.
 
 A listed action mixed with other steps, or with its target in a variable, never reaches the question. The
 hook sends it back to Claude, which sends it again alone. That is also what keeps the hook small: it does not

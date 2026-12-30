@@ -25,6 +25,7 @@ echo "$*" >>"$GH_LOG"
 case "$*" in
   "pr view 404"*) exit 1 ;;
   "pr view 7 "*) exec sleep 6 ;;
+  "pr view 8 "*) printf '%s' '{"number":8,"title":"feat: list","body":"","baseRefName":"feature/dev-1-a-branch-with-a-name-too-long-for-one-line-of-the-box","headRefName":"feature/y","isDraft":false,"additions":1,"deletions":0,"changedFiles":1,"reviewDecision":"","statusCheckRollup":[]}' ;;
   "pr view"*) printf '%s' '{"number":12,"title":"feat: reports","body":"One\nTwo\nThree","baseRefName":"master","headRefName":"feature/x","isDraft":false,"additions":10,"deletions":2,"changedFiles":3,"reviewDecision":"APPROVED","statusCheckRollup":[{"conclusion":"SUCCESS"},{"conclusion":"SKIPPED"},{"conclusion":"FAILURE"},{"status":"IN_PROGRESS","conclusion":""}]}' ;;
   "api graphql -f id=PRRT_x"*) printf '[12,"feat: reports","ana","Why this?"]' ;;
   "api repos/o/web/pulls/comments/5"*) printf '["ana","Why this?"]' ;;
@@ -134,6 +135,7 @@ it "every case was decided"; assert_eq "${#COMMANDS[@]}" "$i"
 # ── What the cards say ──────────────────────────────────────────────────────
 has $'║ 🔀  MERGE A MASTER                                              🛑 CRÍTICO ║' 'gh pr merge 12 -R o/web --squash'
 has $'  PR         #12 · web\n  Título     feat: reports\n  Cambios    3 archivos   +10 −2\n  CI         ✅ 2 bien   ❌ 1 mal   ⏳ 1 sin acabar\n  Review     ✅ aprobada' 'gh pr merge 12 -R o/web'
+has $'║ 🔀  MERGE A FEATURE/DEV-1-A-BRANCH-WITH-A-NAME-TOO-LONG-FOR-    🛑 CRÍTICO ║\n║     ONE-LINE-OF-THE-BOX                                                    ║\n╚' 'gh pr merge 8 -R o/web'
 has '🔀  MERGE A MASTER' 'gh api -X PUT repos/o/web/pulls/12/merge-async -f sha=abc'
 has 'Ojo        Se salta las reglas' 'gh pr merge 12 --admin'
 has 'debajo en el stack' 'gh stack merge 12'
@@ -182,8 +184,9 @@ import re
 used += re.findall(r"\"([^\x00-\u2fff]|[\u2600-\u27bf])\"", open("guard_cards.py").read())
 print(*sorted({i for i in used if g.columns(i) != 2}), end="")
 for level in g.REACH:
-    widths = {g.columns(line) for line in g.box(level, "📝", "TITLE")}
-    if widths != {g.WIDTH + 2}: print(level, widths)')"
+    for title in ("TITLE", "MERGE A FEATURE/" + "LONG-NAME-" * 12, "X" * 200):
+        widths = {g.columns(line) for line in g.box(level, "📝", title)}
+        if widths != {g.WIDTH + 2}: print(level, title, widths)')"
 
 it "a long text says how much of it is missing, and fits"
 for ((i = 0; i < 90; i++)); do echo "Line $i of a long text to publish"; done >"$G/long.md"

@@ -60,11 +60,15 @@ def columns(text):
 
 
 def box(level, icon, title):
+    """A title that does not fit, like one with a long branch, goes on in the next line of the box."""
     corners = "╔═╗║╚╝" if level == CRITICAL else "╭─╮│╰╯"
-    left, right = f" {icon}  {title}", f"{level} "
-    gap = " " * max(1, WIDTH - columns(left) - columns(right))
-    return [corners[0] + corners[1] * WIDTH + corners[2], corners[3] + left + gap + right + corners[3],
-            corners[4] + corners[1] * WIDTH + corners[5]]
+    left, right = f" {icon}  ", f"{level} "
+    lines = []
+    for part in textwrap.wrap(title, WIDTH - columns(left) - columns(right) - 1) or [""]:
+        gap = " " * (WIDTH - columns(left) - columns(part) - columns(right))
+        lines.append(corners[3] + left + part + gap + right + corners[3])
+        left, right = " " * columns(left), " " * columns(right)
+    return [corners[0] + corners[1] * WIDTH + corners[2], *lines, corners[4] + corners[1] * WIDTH + corners[5]]
 
 
 def draw(level, icon, title, rows):
@@ -84,7 +88,7 @@ def draw(level, icon, title, rows):
     size = sum(len(line) + 1 for line in head)
     for line in lines:
         size += len(line) + 1
-        if len(fits) == ROWS or size > CHARACTERS:
+        if len(fits) == ROWS + 3 - len(head) or size > CHARACTERS:
             left = len(lines) - len(fits)
             fits += ["", f"  🔎 Faltan {left} líneas. Si no las has visto enteras en el chat, di que no"]
             break
