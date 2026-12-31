@@ -26,6 +26,7 @@ brew "poppler"                  # PDF rendering library
 brew "shellcheck"               # static analysis for shell scripts
 brew "starship"                 # fast and customizable prompt
 brew "tmux"                     # terminal multiplexer
+brew "uv"                       # Python environments, for the voice of speak
 brew "whisper.cpp"              # local speech to text
 brew "zoxide"                   # smarter cd command with jump history
 

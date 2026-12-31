@@ -1,0 +1,13 @@
+# How `speak` says the words the model misreads: `word = how it sounds`, one per line.
+#
+# With a capital letter in the word, case counts, so CI is not ci. Only words that
+# came out wrong when heard belong here: the model already says most English
+# technical words well (commit, merge, rebase, API, JSON, GitHub...).
+#
+# Words that should not be in a public repo go in ~/.config/speak/pronunciation.txt.
+# Try one with: speak "La CLI funciona"
+CI = ce i
+CLI = ce ele i
+UUID = u u i de
+YAML = yámel
+uv = u uve

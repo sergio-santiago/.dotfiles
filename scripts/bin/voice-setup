@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+################################################################################
+# Voice setup: the models behind `speak` and `transcribe`
+#
+# Description:
+#   Puts in ~/.local/share the exact files listed in scripts/voice/models.txt, each
+#   one checked against its sha256, and builds the Python environment `speak` uses
+#   from scripts/voice/requirements.txt, pinned by hash too. Run it again at any
+#   time: what is already right is left alone.
+#
+#   An open file is downloaded. A gated one asks for a Hugging Face account and its
+#   terms accepted, so it is downloaded by hand: this says where, and on the next
+#   run finds it in ~/Downloads and moves it to its place. No API key either way.
+#
+#   Nothing updates on its own. `brew-maintenance` calls `--check` to say when a
+#   model has a newer file, and changing it stays a decision: a new version can score
+#   better and sound worse. How to do it: docs/VOICE.md.
+#
+# Usage:
+#   voice-setup             install what is missing   |   make voice-setup
+#   voice-setup --check     say whether a newer model is published, change nothing
+#   voice-setup --status    what is installed, as ok|text and warn|text (make doctor)
+#
+# Environment (overridable, used by scripts/tests):
+#   VOICE_SETUP_DATA         where the models go (default: ~/.local/share)
+#   VOICE_SETUP_DOWNLOADS    where a gated file is looked for (default: ~/Downloads)
+#   VOICE_SETUP_MODELS       the list (default: scripts/voice/models.txt)
+################################################################################
+
+set -uo pipefail
+
+SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+DATA="${VOICE_SETUP_DATA:-$HOME/.local/share}"
+DOWNLOADS="${VOICE_SETUP_DOWNLOADS:-$HOME/Downloads}"
+MODELS="${VOICE_SETUP_MODELS:-$SELF_DIR/../voice/models.txt}"
+REQUIREMENTS="$SELF_DIR/../voice/requirements.txt"
+VENV="$DATA/phonon/venv"
+HUB="https://huggingface.co"
+
+if [[ -t 1 ]]; then
+  BOLD=$'\033[1m'; RESET=$'\033[0m'
+  GREEN=$'\033[38;2;68;243;115m'; YELLOW=$'\033[38;2;255;236;153m'; RED=$'\033[38;2;255;77;77m'
+else
+  BOLD=""; RESET=""; GREEN=""; YELLOW=""; RED=""
+fi
+pass() { printf "  %s✓%s %s\n" "$GREEN" "$RESET" "$1"; }
+warn() { printf "  %s!%s %s\n" "$YELLOW" "$RESET" "$1"; }
+fail() { printf "  %s✗%s %s\n" "$RED" "$RESET" "$1" >&2; }
+
+usage() {
+  cat <<EOF
+${BOLD}voice-setup${RESET} - the models behind speak and transcribe
+
+  (no option)    install what is missing
+  --check        say whether a newer model is published, change nothing
+  --status       what is installed, one ok|text or warn|text per line
+  -h, --help     this text
+EOF
+}
+
+# The list without its comments, one row per file.
+rows() { grep -vE '^[[:space:]]*(#|$)' "$MODELS"; }
+
+sha_of() { shasum -a 256 "$1" | cut -d' ' -f1; }
+size_of() { stat -f %z "$1" 2>/dev/null || echo 0; }
+
+# The environment is current when it was built from this very list of packages.
+venv_current() { [[ -x "$VENV/bin/python" ]] && cmp -s "$REQUIREMENTS" "$VENV/requirements.txt"; }
+
+status() {
+  # The size and not the hash, which would read 1.7 GB on every `make doctor`.
+  local dest bytes rest
+  while IFS='|' read -r dest bytes rest; do
+    if [[ ! -f "$DATA/$dest" ]]; then
+      echo "warn|$dest missing. Run 'make voice-setup'"
+    elif [[ "$(size_of "$DATA/$dest")" != "$bytes" ]]; then
+      echo "warn|$dest is not the version this repo names. Run 'make voice-setup'"
+    else
+      echo "ok|$dest"
+    fi
+  done < <(rows)
+  if venv_current; then
+    echo "ok|phonon/venv"
+  else
+    echo "warn|phonon/venv missing or out of date. Run 'make voice-setup'"
+  fi
+}
+
+check() {
+  local dest bytes sha access repo revision file json published newer="" seen=""
+  while IFS='|' read -r dest bytes sha access repo revision file; do
+    # Hugging Face publishes a hash only for its large files, which are the ones that
+    # carry the model. It answers without an account, for a gated one as well.
+    [[ "$file" == *.bin || "$file" == *.safetensors ]] || continue
+    json="$(curl -fsS -m 20 "$HUB/api/models/$repo?blobs=true" 2>/dev/null)" || {
+      fail "could not ask Hugging Face about $repo"
+      return 1
+    }
+    published="$(jq -r --arg f "$file" '.siblings[]? | select(.rfilename == $f) | .lfs.sha256 // empty' <<<"$json" 2>/dev/null)"
+    if [[ -z "$published" ]]; then
+      newer+="${newer:+, }$repo no longer has $file"
+    elif [[ "$published" != "$sha" && "$seen" != *"|$repo|"* ]]; then
+      newer+="${newer:+, }$repo has a newer file"
+      seen+="|$repo|"
+    fi
+  done < <(rows)
+  if [[ -n "$newer" ]]; then
+    warn "$newer. See docs/VOICE.md"
+  else
+    pass "voice models current"
+  fi
+}
+
+# A gated file in the downloads folder, under its name or the "name (1)" a browser
+# gives a second copy. Only the right hash counts.
+find_download() { # file sha
+  local name="${1##*/}" candidate
+  for candidate in "$DOWNLOADS/$name" "$DOWNLOADS/${name%.*}"*".${name##*.}"; do
+    [[ -f "$candidate" && "$(sha_of "$candidate")" == "$2" ]] && { printf '%s' "$candidate"; return 0; }
+  done
+  return 1
+}
+
+install_models() {
+  local dest bytes sha access repo revision file target found by_hand="" failed=0
+  while IFS='|' read -r dest bytes sha access repo revision file; do
+    target="$DATA/$dest"
+    if [[ -f "$target" && "$(size_of "$target")" == "$bytes" && "$(sha_of "$target")" == "$sha" ]]; then
+      pass "$dest"
+      continue
+    fi
+    mkdir -p "$(dirname "$target")"
+    if [[ "$access" == gated ]]; then
+      if found="$(find_download "$file" "$sha")" && mv "$found" "$target"; then
+        pass "$dest, moved from ${found/#$HOME/~}"
+      else
+        warn "$dest has to be downloaded by hand"
+        by_hand+="       $HUB/$repo/resolve/$revision/$file?download=true"$'\n'
+        failed=1
+      fi
+      continue
+    fi
+    printf "  → downloading %s (%d MB)\n" "$dest" "$((bytes / 1000000))"
+    # To a side file first, so a broken download never replaces a good model.
+    if ! curl -fL --progress-bar -C - -o "$target.part" "$HUB/$repo/resolve/$revision/$file"; then
+      fail "$dest could not be downloaded. Run this again to continue"
+      failed=1
+    elif [[ "$(sha_of "$target.part")" != "$sha" ]]; then
+      rm -f "$target.part"
+      fail "$dest arrived damaged or changed, and was discarded"
+      failed=1
+    else
+      mv "$target.part" "$target"
+      pass "$dest"
+    fi
+  done < <(rows)
+  if [[ -n "$by_hand" ]]; then
+    printf "\n  Those files need a free Hugging Face account:\n"
+    printf "    1. Sign in and accept the terms at %s/gradium/phonon-40m-es\n" "$HUB"
+    printf "    2. Open these links in the browser:\n%s" "$by_hand"
+    printf "    3. Run voice-setup again. It takes them from %s\n" "${DOWNLOADS/#$HOME/~}"
+  fi
+  return "$failed"
+}
+
+install_venv() {
+  if venv_current; then
+    pass "phonon/venv"
+    return 0
+  fi
+  command -v uv >/dev/null 2>&1 || { fail "uv not found. Run 'make brew'"; return 1; }
+  mkdir -p "$DATA/phonon"
+  # uv's own Python, so a Homebrew upgrade cannot leave the environment without one.
+  if uv venv -q --clear --managed-python --python 3.12 "$VENV" &&
+    uv pip install -q --python "$VENV/bin/python" --require-hashes -r "$REQUIREMENTS"; then
+    cp "$REQUIREMENTS" "$VENV/requirements.txt"
+    pass "phonon/venv"
+  else
+    fail "the Python environment could not be built"
+    return 1
+  fi
+}
+
+case "${1:-}" in
+  "")
+    printf "\n%s🔊 Voice models%s\n" "$BOLD" "$RESET"
+    rc=0
+    install_models || rc=1
+    install_venv || rc=1
+    exit "$rc"
+    ;;
+  --check) check ;;
+  --status) status ;;
+  -h|--help) usage ;;
+  *) printf "unknown option: %s\n\n" "$1" >&2; usage >&2; exit 2 ;;
+esac

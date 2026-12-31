@@ -5,6 +5,7 @@
       "Bash(make brew *)",
       "Bash(make link *)",
       "Bash(make default-shell *)",
+      "Bash(make voice-setup *)",
       "Bash(make brew-maintenance *)",
       "Bash(make private-init *)",
       "Bash(make private-push *)",

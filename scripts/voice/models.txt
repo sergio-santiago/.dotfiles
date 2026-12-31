@@ -1,0 +1,16 @@
+# The voice models: the exact files `speak` and `transcribe` use.
+#
+# Read by scripts/bin/voice-setup, which downloads, checks and places them under
+# ~/.local/share. The models themselves never enter this repo: it is public, GitHub
+# refuses files over 100 MB, and Phonon asks each person to accept its licence.
+#
+#   open    downloaded without an account
+#   gated   needs a free Hugging Face account and its terms accepted (CC BY-NC 4.0,
+#           no commercial use), so it is downloaded by hand in the browser
+#
+# destination | bytes | sha256 | access | repository | revision | file
+whisper-models/ggml-large-v3-turbo.bin|1624555275|1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69|open|ggerganov/whisper.cpp|5359861c739e955e79d9a303bcbc70fb988958b1|ggml-large-v3-turbo.bin
+phonon/model.safetensors|121713400|fab5eaeda2a738dfaa8559bfca045cf4bd92fbbb98b30f85315a4d08f04a5d30|gated|gradium/phonon-40m-es|3ffa68d07e8203f1058afb55cd376baf829b2e44|model.safetensors
+phonon/config.json|4634|353a6153d9bfacdfe9bd2426e4ae1d1c055c86a17cdb172ca3eacd1dfb454a22|gated|gradium/phonon-40m-es|3ffa68d07e8203f1058afb55cd376baf829b2e44|config.json
+phonon/tokenizer.json|278837|e6a00cd1a15986fa1e79ba338fa8174a2dd8c6c4630a66bf9c36237b2ebc4a15|gated|gradium/phonon-40m-es|3ffa68d07e8203f1058afb55cd376baf829b2e44|tokenizer.json
+phonon/voices/nuno.safetensors|256136|60656e9cd518454850a7e6ecacb953572a4a23f0a358fe3b4fb946b67f6bf934|open|gradium/phonon-voices|48cc4f312168a83651a71485b58640f09ad4bc36|voices/fghJGlv90qu8OJ36.safetensors

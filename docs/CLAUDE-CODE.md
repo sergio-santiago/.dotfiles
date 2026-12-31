@@ -126,6 +126,26 @@ through the current hook. The records last about 30 days.
 Inside this repo only, `.claude/settings.json` adds an `ask` for the `make` targets that install, link,
 change the shell or touch the private repo.
 
+## Spoken replies
+
+Dictating a prompt is quick and reading the answer is not. With `speak on`, every session says out loud
+what it has done and what it needs, while the code and the tables stay on screen. `speak off` makes them
+all silent, and `speak stop` only cuts the one talking. Off by default on a new machine.
+
+What is heard is not the reply. `hooks/speak-replies.py` asks Claude to end each one with a short
+paragraph written for the ear, marked with 🔊, and reads that one. A question with options is read too,
+since it waits for an answer in the middle of a turn.
+
+- **It never talks over an open microphone.** It stops the moment one opens, in any tab or app, and
+  waits for it to close before starting. So it is quiet while you dictate and during a call. After three
+  minutes of waiting, it gives up.
+- **Sessions take turns.** Two that finish together are heard one after the other, and each says its
+  project when it is not the one heard last.
+- **A new prompt silences its own session**, not the others.
+- `claude -p` and subagents never talk.
+
+The voice and the command are in [VOICE.md](VOICE.md).
+
 ## Connectors
 
 Claude Code picks up the claude.ai connectors of the signed-in account, so they are set up there and
@@ -159,6 +179,8 @@ pipeline and reaches the screen unprocessed. `/recap` still produces one on dema
 - `rules/pr-bodies.md` holds everything about pull requests: the language of the title and the body,
   and the look of the body (a summary box on top, a red one when it must not be merged, an emoji per
   section, screenshots of visible changes, coloured Mermaid diagrams and real output before prose).
+- `rules/audio.md` sends any audio made from text to `speak`, with how to split it for a page, and
+  recordings to `transcribe`. It names the licence limit of the voice.
 - `rules/slack-and-clipboard.md` covers messages to paste into Slack, copied with `slack-clip`, and
   which command copies any other text: `slack-clip` or `pbcopy`, by whether the place reads markdown.
 

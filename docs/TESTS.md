@@ -29,6 +29,10 @@ paths. The runner refuses a file without that line.
 | `test-readme.sh` | That the README's lists which restate the tree still match it, in both directions, and the table on this page too: the Make targets table, the `conf.d` and `functions` lists, the load order diagram's numbers and the symlink table. Also that no fish file writes a universal variable |
 | `test-doc-links.sh` | That every relative link in the README, `CLAUDE.md` and `docs/` reaches a file and a heading that exist |
 | `test-slack-clip.sh` | That `slack-clip` keeps the promises its header makes for Slack: no URL and no markdown marks in the plain text, one `<div>` and no `<p>`, and the tags each mark becomes |
+| `test-speak.sh` | What `speak` reads of a markdown text and what it leaves out, that a long text reaches the model in short parts with no sentence lost, that two voices take turns, that it never talks over an open microphone, that `stop` ends its own process and no other, and the files and index it writes, against a fake engine and player |
+| `test-speak-replies.sh` | That the hook reads only the 🔊 paragraph at the end of a reply, or a question, names the project when another session spoke last, does nothing when it is off or nobody is in front, and never fails |
+| `test-transcribe.sh` | How `transcribe` turns Whisper's subtitles into paragraphs, times or subtitles, and that it names the stretches that repeat themselves, against a fake Whisper |
+| `test-voice-setup.sh` | That `voice-setup` never puts a file in its place with another hash, nor replaces a good model with a failed download, that `--check` and `--status` change nothing, and that the real list of models is well formed |
 | `test-strait-update.sh` | That `strait-update --check` changes nothing, that a download with another bundle identifier or a broken signature never replaces the installed app, that a patch is built in and signed with the local certificate whose designated requirement survives a rebuild, and that a patch which no longer applies leaves the installed app alone, against a fake releases API and a two-line package |
 
 ## Why some of them exist

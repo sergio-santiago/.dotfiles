@@ -21,6 +21,7 @@ and anything else that can find a binary.
 | `brew doctor` | report | counted and shown, never fatal |
 | self-updating casks | report | listed with brew's record beside the version available |
 | Strait | report | says when a newer [Strait](STRAIT.md) release exists, only if it is installed |
+| voice | report | says when a [voice model](VOICE.md) has a newer file, only if they are installed |
 
 Two things follow from it. `brew doctor` exits 1 for any warning it has, and its own output asks
 you to ignore those warnings, so a run that inherited that status called a healthy machine broken.

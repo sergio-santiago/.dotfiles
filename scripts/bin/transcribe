@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""
+################################################################################
+# Transcribe: turn a recording into text
+#
+# Description:
+#   Speech to text on this Mac and offline, with whisper.cpp and its large-v3-turbo
+#   model. Takes any audio or video ffmpeg can open and uses its first audio track.
+#   Nothing is sent anywhere. `voice-setup` prepares the model, see docs/VOICE.md.
+#
+#   Whisper sometimes repeats itself over a silence. Those stretches are named at
+#   the end, on stderr, so they can be checked against the recording.
+#
+# Usage:
+#   transcribe call.mp4                     print the text
+#   transcribe call.mp4 -o call.md          write it to a file
+#   transcribe call.mp4 --timestamps        one line per phrase, with its time
+#   transcribe call.mp4 -o call.srt         subtitles
+#
+#   --glossary FILE   names and terms Whisper should know how to write
+#   --lang CODE       language of the recording (default: es, or auto)
+#
+# Environment (overridable, used by scripts/tests):
+#   WHISPER_MODEL     model file (default: in ~/.local/share/whisper-models)
+################################################################################
+"""
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+MODEL = os.environ.get("WHISPER_MODEL") or os.path.expanduser(
+    "~/.local/share/whisper-models/ggml-large-v3-turbo.bin"
+)
+PARAGRAPH_GAP = 2.0  # seconds of silence that start a new paragraph
+
+
+def seconds(stamp: str) -> float:
+    hours, minutes, rest = stamp.strip().replace(",", ".").split(":")
+    return int(hours) * 3600 + int(minutes) * 60 + float(rest)
+
+
+def phrases(srt: str) -> "list[tuple]":
+    """(start stamp, start, end, text) for each subtitle that says something."""
+    found = []
+    for block in re.split(r"\n\s*\n", srt.strip()):
+        lines = block.split("\n")
+        if len(lines) < 3 or " --> " not in lines[1]:
+            continue
+        start, end = lines[1].split(" --> ")
+        text = " ".join(line.strip() for line in lines[2:]).strip()
+        if text:
+            found.append((start[:8], seconds(start), seconds(end), text))
+    return found
+
+
+def with_times(found: "list[tuple]") -> str:
+    """The two spaces at the end keep one phrase per line in markdown."""
+    return "\n".join(f"**[{stamp}]** {text}  " for stamp, _, _, text in found)
+
+
+def as_paragraphs(found: "list[tuple]") -> str:
+    paragraphs: "list[str]" = []
+    last_end = None
+    for _, start, end, text in found:
+        if last_end is None or start - last_end >= PARAGRAPH_GAP:
+            paragraphs.append(text)
+        else:
+            paragraphs[-1] += " " + text
+        last_end = end
+    return "\n\n".join(paragraphs)
+
+
+def suspicious(found: "list[tuple]") -> "list[str]":
+    """Where Whisper probably made it up: few words, over and over, in a phrase or across three."""
+    stamps = []
+    for n, (stamp, _, _, text) in enumerate(found):
+        words = re.findall(r"\w+", text.lower())
+        loop = len(words) >= 12 and len(set(words)) <= 3
+        echo = n >= 2 and len({found[n - back][3].lower() for back in range(3)}) == 1
+        if loop or echo:
+            stamps.append(stamp)
+    return stamps
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="transcribe", description="Turn a recording into text, on this Mac.",
+        epilog="Guide: ~/.dotfiles/docs/VOICE.md",
+    )
+    parser.add_argument("recording", help="an audio or video file")
+    parser.add_argument("-o", "--output", help="file to write (.srt gives subtitles)")
+    parser.add_argument("--timestamps", action="store_true", help="one line per phrase, with its time")
+    parser.add_argument("--glossary", help="file with names and terms to write well")
+    parser.add_argument("--lang", default="es", help="language code, or auto (default: es)")
+    args = parser.parse_args()
+
+    if not os.path.isfile(args.recording):
+        sys.exit(f"transcribe: {args.recording} does not exist")
+    for tool in ("ffmpeg", "whisper-cli"):
+        if not shutil.which(tool):
+            sys.exit(f"transcribe: {tool} not found. Run 'make brew'")
+    if not os.path.isfile(MODEL):
+        sys.exit("transcribe: the Whisper model is not installed. Run 'voice-setup'")
+    hint = []
+    if args.glossary:
+        try:
+            with open(args.glossary, encoding="utf-8") as handle:
+                hint = ["--prompt", handle.read().strip()]
+        except OSError as error:
+            sys.exit(f"transcribe: cannot read the glossary: {error.strerror}")
+
+    with tempfile.TemporaryDirectory(prefix="transcribe-") as scratch:
+        audio, base = os.path.join(scratch, "audio.wav"), os.path.join(scratch, "out")
+        for name, command in (
+            ("ffmpeg", ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", args.recording,
+                        "-map", "0:a:0", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", audio]),
+            ("whisper-cli", ["whisper-cli", "-m", MODEL, "-f", audio, "-l", args.lang, "-t", "8",
+                             *hint, "-osrt", "-of", base]),
+        ):
+            run = subprocess.run(command, capture_output=True, text=True, errors="replace")
+            if run.returncode != 0:
+                detail = run.stderr.strip().splitlines()
+                sys.exit(f"transcribe: {name} failed. " + (detail[-1] if detail else ""))
+        with open(base + ".srt", encoding="utf-8", errors="replace") as handle:
+            srt = handle.read()
+
+    found = phrases(srt)
+    if not found:
+        sys.exit("transcribe: no speech found in that recording")
+    if args.output and args.output.lower().endswith(".srt"):
+        result = srt.strip()
+    else:
+        result = with_times(found) if args.timestamps else as_paragraphs(found)
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as handle:
+            handle.write(result + "\n")
+        print(args.output)
+    else:
+        print(result)
+    doubts = suspicious(found)
+    if doubts:
+        print("transcribe: check these stretches, they repeat themselves: " + ", ".join(doubts),
+              file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

@@ -7,7 +7,7 @@
 #   summary at the end. Steps come in two classes:
 #
 #     action  update · upgrade · cleanup · autoremove   → decide the exit status
-#     report  doctor · greedy casks · Strait           → never touch it
+#     report  doctor · greedy casks · Strait · voice   → never touch it
 #
 #   That split is the whole point. `brew doctor` exits 1 for any warning at all,
 #   and its own output asks you to ignore those warnings, so a maintenance run
@@ -27,7 +27,9 @@
 #   BREW_MAINTENANCE_STAMP    stamp file path
 #   BREW_MAINTENANCE_BREW     brew executable
 #   BREW_MAINTENANCE_STRAIT   strait-update executable
+#   BREW_MAINTENANCE_VOICE    voice-setup executable
 #   STRAIT_UPDATE_APP         where Strait.app lives, shared with strait-update
+#   VOICE_SETUP_DATA          where the voice models live, shared with voice-setup
 ################################################################################
 
 set -uo pipefail
@@ -302,6 +304,19 @@ do_reports() {
       record strait ok 0 "$(sed -E -n '1{s/^ *(✓|!|✗) //; s/\|/ /g; p;}' "$out")"
     else
       record strait ok 0 "could not check for a newer release"
+    fi
+  fi
+
+  # The voice models (docs/VOICE.md) are pinned files that nothing updates, so a newer
+  # one is mentioned here. Green for the same reason: whether it sounds better is for
+  # an ear to say, so it is news and not work.
+  local voice="${BREW_MAINTENANCE_VOICE:-voice-setup}"
+  if command -v "$voice" >/dev/null 2>&1 && [[ -d "${VOICE_SETUP_DATA:-$HOME/.local/share}/phonon" ]]; then
+    out="$WORK/voice.out"
+    if "$voice" --check >"$out" 2>&1; then
+      record voice ok 0 "$(sed -E -n '1{s/^ *(✓|!|✗) //; s/\|/ /g; p;}' "$out")"
+    else
+      record voice ok 0 "could not check for newer models"
     fi
   fi
 }

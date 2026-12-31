@@ -65,7 +65,8 @@ This repository contains my personal macOS development environment configuration
     - Global instructions, behaviour rules, hooks, settings and a custom status line, all tracked in
       `claude/`.
     - Auto mode decides, except for a closed list of git and GitHub actions that ask with a readable card.
-    - What the status line shows, what asks or is denied and why, and the defaults:
+    - With `speak on`, each session says out loud what it has done, with a voice that runs on this Mac.
+    - What the status line shows, what asks or is denied and why, the spoken replies and the defaults:
       [docs/CLAUDE-CODE.md](docs/CLAUDE-CODE.md).
 - 🐙 **GitHub CLI (gh)**
     - GitHub command-line tool configured with SSH protocol.
@@ -100,6 +101,7 @@ This repository contains my personal macOS development environment configuration
 - [🍺 Homebrew maintenance in detail](docs/HOMEBREW.md)
 - [🗝️ The private repo in detail](docs/PRIVATE.md)
 - [🖱️ Pointer crossing between displays (Strait)](docs/STRAIT.md)
+- [🔊 Voice: speak and transcribe](docs/VOICE.md)
 - [🧪 What each test covers](docs/TESTS.md)
 
 ---
@@ -123,8 +125,8 @@ flowchart LR
         bat["bat/themes"]
         claude["claude/"]
         misc["gh"]
-        scripts["scripts/<br/>install · links · doctor · lint<br/>colors-check · private-sync · private-files<br/>backup-check · tests · bin/ · strait/"]
-        docs["docs/<br/>CLAUDE#8209;CODE.md<br/>COLORS.md<br/>HOMEBREW.md<br/>NEW#8209;MACHINE.md<br/>PRIVATE.md<br/>STRAIT.md<br/>TESTS.md"]
+        scripts["scripts/<br/>install · links · doctor · lint<br/>colors-check · private-sync · private-files<br/>backup-check · tests · bin/ · strait/ · voice/"]
+        docs["docs/<br/>CLAUDE#8209;CODE.md<br/>COLORS.md<br/>HOMEBREW.md<br/>NEW#8209;MACHINE.md<br/>PRIVATE.md<br/>STRAIT.md<br/>TESTS.md<br/>VOICE.md"]
         iterm["iterm/<br/>com.googlecode.iterm2.plist"]
     end
     subgraph home["🏠 $HOME"]
@@ -153,9 +155,9 @@ flowchart LR
 
 `scripts/` and `docs/` hold tooling and reference rather than configuration, so nothing in them is
 linked except the commands under `bin/`, `brew-maintenance`, `slack-clip` (copies a markdown
-message to the clipboard so it pastes into Slack with its formatting) and `strait-update` (installs
-and updates [Strait](docs/STRAIT.md), applying the temporary patches in `strait/patches/`), which need
-to be on your `PATH`: `install.sh` and `doctor.sh` run behind `make link` and `make doctor`, `colors-check.sh` behind `make colors-check`, `lint.sh` behind `make lint`, `backup-check.sh` behind `make backup-check` and `make memory-snapshot`, `tests/` behind `make test`, and
+message to the clipboard so it pastes into Slack with its formatting), `strait-update` (installs
+and updates [Strait](docs/STRAIT.md), applying the temporary patches in `strait/patches/`) and the
+three [voice](docs/VOICE.md) ones, `speak`, `transcribe` and `voice-setup`, which need to be on your `PATH`: `install.sh` and `doctor.sh` run behind `make link` and `make doctor`, `colors-check.sh` behind `make colors-check`, `lint.sh` behind `make lint`, `backup-check.sh` behind `make backup-check` and `make memory-snapshot`, `tests/` behind `make test`, and
 `docs/COLORS.md` is the source of truth for the palette. `links.sh` holds the symlink map itself,
 sourced by `install.sh`, `doctor.sh` and the test suite, so what gets created, what gets verified and
 what the README documents cannot drift apart. `private-files.sh` is the same idea for the private
@@ -293,6 +295,7 @@ for you. The sections below explain each piece in detail.
 | `make link` | Symlink configs into `~/.config`, `~/.claude`, `~/.ssh`, `~/.local/bin` (idempotent, backs up existing files) |
 | `make link-dry` | Print exactly what `make link` would do, changing nothing |
 | `make default-shell` | Add Homebrew fish to `/etc/shells` and `chsh` to it |
+| `make voice-setup` | Install the models behind `speak` and `transcribe`, checked by hash (see [docs/VOICE.md](docs/VOICE.md)) |
 | `make doctor` | Verify required tools, symlinks and environment are healthy |
 | `make colors-check` | Lint the `linked_data_dark_rainbow` palette for drift |
 | `make lint` | Run ShellCheck over every tracked bash script, with the rules disabled on purpose in `.shellcheckrc`, and fish's own parser over every tracked `.fish` file |
@@ -345,7 +348,8 @@ This will install:
 - **shellcheck**: static analysis for shell scripts, catches quoting and logic bugs before they run
 - **starship**: fast and customizable prompt
 - **tmux**: terminal multiplexer
-- **whisper.cpp**: speech to text, offline (`whisper-cli`)
+- **uv**: Python environments, for the voice of `speak`
+- **whisper.cpp**: speech to text, offline (`whisper-cli`, used by `transcribe`)
 - **zoxide**: smarter `cd` command with jump history
 
 #### 💻 Apps (casks)
@@ -415,7 +419,7 @@ It wires the repo into `$HOME` like this:
 | `gh/config.yml` | `~/.config/gh/config.yml` |
 | `claude/{CLAUDE.md,settings.json,statusline.sh}` | `~/.claude/…` |
 | `claude/{rules,hooks}` | `~/.claude/…` |
-| `scripts/bin/{brew-maintenance,slack-clip,strait-update}` | `~/.local/bin/…` |
+| `scripts/bin/{brew-maintenance,slack-clip,speak,strait-update,transcribe,voice-setup}` | `~/.local/bin/…` |
 
 <details>
 <summary>Prefer to link manually? (click to expand)</summary>
@@ -459,7 +463,10 @@ ln -sfh ~/.dotfiles/claude/rules ~/.claude/rules
 ln -sfh ~/.dotfiles/claude/hooks ~/.claude/hooks
 ln -sfh ~/.dotfiles/scripts/bin/brew-maintenance ~/.local/bin/brew-maintenance
 ln -sfh ~/.dotfiles/scripts/bin/slack-clip ~/.local/bin/slack-clip
+ln -sfh ~/.dotfiles/scripts/bin/speak ~/.local/bin/speak
 ln -sfh ~/.dotfiles/scripts/bin/strait-update ~/.local/bin/strait-update
+ln -sfh ~/.dotfiles/scripts/bin/transcribe ~/.local/bin/transcribe
+ln -sfh ~/.dotfiles/scripts/bin/voice-setup ~/.local/bin/voice-setup
 
 # GitHub CLI (gh)
 mkdir -p ~/.config/gh

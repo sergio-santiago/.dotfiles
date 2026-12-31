@@ -1,0 +1,543 @@
+#!/usr/bin/env python3
+"""
+################################################################################
+# Speak: read a text out loud, or turn it into audio files
+#
+# Description:
+#   Text to speech in Spanish, on this Mac and offline, with Phonon and the voice
+#   Nuno. Nothing is sent anywhere. `voice-setup` prepares the model, and
+#   docs/VOICE.md explains the choice.
+#
+#   A plain command and not a fish function, so scripts, Claude Code and any other
+#   shell can call it too.
+#
+#   The text can be markdown. What a voice cannot say is left out (code blocks,
+#   tables, emoji), links keep their words, and a path is read by its last name.
+#   Then every word in scripts/voice/pronunciation.txt is written as it sounds.
+#   Words that should not be in a public repo go in
+#   ~/.config/speak/pronunciation.txt, with the same format.
+#
+# Usage:
+#   speak "text"                      say it
+#   speak notes.md                    say a file
+#   echo text | speak                 say what comes in
+#   speak stop                        be quiet now, whoever is talking or waiting
+#   speak on | off                    Claude Code replies out loud (docs/VOICE.md)
+#
+#   speak notes.md -o talk.mp3        one audio file (.mp3 or .wav)
+#   speak notes.md -o audio/          one MP3 per section, and index.json
+#   speak notes.md -o audio/ --by paragraph
+#
+#   --background     return at once and keep talking
+#   --voice NAME     another voice from Phonon's catalogue (Marcos, Candela...)
+#   --show           print what would be read, and say nothing
+#
+#   --wait           wait for its turn and for the microphone to be free, and be
+#                    quiet as soon as one opens. What the Claude Code hook uses
+#   --tag NAME       a name, so that `speak stop --tag NAME` stops only that one
+#
+#   Only one voice at a time: a new one stops the one that was talking, unless it
+#   was told to wait. Whether a microphone is open is asked to macOS. Nothing is
+#   recorded and no permission is needed.
+#   index.json lists each file with its title, seconds and text, for a page that
+#   plays them.
+#
+# Environment (overridable, used by scripts/tests):
+#   SPEAK_HOME       model directory (default: ~/.local/share/phonon)
+#   SPEAK_PLAYER     command that plays a WAV (default: afplay)
+#   SPEAK_MIC_FILE   a file that counts as an open microphone while it exists
+################################################################################
+"""
+import argparse
+import ctypes
+import fcntl
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+VOICE_DIR = os.path.join(HERE, "..", "voice")
+HOME = os.environ.get("SPEAK_HOME") or os.path.expanduser("~/.local/share/phonon")
+PLAYER = os.environ.get("SPEAK_PLAYER") or "afplay"
+PRONUNCIATION = (
+    os.path.join(VOICE_DIR, "pronunciation.txt"),
+    os.path.expanduser("~/.config/speak/pronunciation.txt"),
+)
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "speak")
+RUNNING = os.path.join(CACHE, "running")  # one file per speak process, holding its tag
+TURN = os.path.join(CACHE, "turn.lock")
+REPLIES_ON = os.path.expanduser("~/.config/speak/replies-on")
+
+# A summary nobody could hear in this time is old news.
+WAIT_MAX = 180
+
+# The model loses its way in long texts, so it gets a few sentences at a time.
+PART_MAX = 280
+SENTENCE_PAUSE = 0.12
+PARAGRAPH_PAUSE = 0.45
+
+HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
+ITEM = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+(?:\[[ xX]\]\s+)?")
+RULE = re.compile(r"^\s*([-*_])(?:\s*\1){2,}\s*$")
+SYMBOLS = re.compile("[\U0001F000-\U0001FAFF\u2190-\u21ff\u2300-\u27bf\u2b00-\u2bff\ufe0f\u200d]")
+PATH = re.compile(r"(?<![\w/:.])(?:~|\.{1,2})?/[\w.~-]+(?:/[\w.~-]+)*/?")
+
+
+# ── From markdown to something a voice can say ──────────────────────────────
+def spoken_path(path: str) -> str:
+    """scripts/bin/colors-check.sh is said "colors check"."""
+    base = re.split(r"[/\\]", path.rstrip("/\\"))[-1]
+    stem = re.sub(r"(?<=\w)\.[A-Za-z][A-Za-z0-9]{0,4}$", "", base)
+    return re.sub(r"[-_.]+", " ", stem).strip()
+
+
+def spoken_code(match: "re.Match[str]") -> str:
+    code = match.group(1).strip()
+    if "/" in code and " " not in code:
+        return spoken_path(code)
+    return re.sub(r"\s-{1,2}(?=\w)", " ", code).replace("()", "")
+
+
+def clean_inline(text: str) -> str:
+    text = re.sub(r"<!--.*?-->|</?[A-Za-z][^>]*>", " ", text)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<?https?://[^\s>)]+>?", "un enlace", text)
+    text = re.sub(r"`([^`]+)`", spoken_code, text)
+    text = PATH.sub(lambda m: spoken_path(m.group(0)), text)
+    text = re.sub(r"(\*{1,3}|~~)(?=\S)(.+?)(?<=\S)\1", r"\2", text)
+    text = re.sub(r"(?<!\w)(_{1,3})(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", text)
+    text = re.sub(r"(?<=\w)_+(?=\w)", " ", text)
+    text = SYMBOLS.sub(" ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"\s+([,.;:!?])", r"\1", text)
+
+
+def closed(text: str) -> str:
+    """A title or a list item needs its full stop, or it runs into the next one."""
+    return text if not text or text[-1] in ".!?…:;," else text + "."
+
+
+def sections(markdown: str) -> "list[dict]":
+    """The text as sections, each with its title and its paragraphs, ready to be read."""
+    text = markdown.replace("\r\n", "\n")
+    text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+    found: "list[dict]" = [{"title": "", "paragraphs": []}]
+    pending: "list[str]" = []
+    fence = ""
+
+    def flush() -> None:
+        paragraph = clean_inline(" ".join(pending))
+        pending.clear()
+        if re.search(r"\w", paragraph):
+            found[-1]["paragraphs"].append(closed(paragraph))
+
+    for line in text.split("\n"):
+        mark = re.match(r"^\s*(`{3,}|~{3,})", line)
+        if fence:
+            if mark and mark.group(1).startswith(fence):
+                fence = ""
+            continue
+        if mark:
+            flush()
+            fence = mark.group(1)
+            continue
+        line = re.sub(r"^\s*(?:>\s?)+(?:\[![A-Z]+\]\s*$)?", "", line)
+        heading = HEADING.match(line)
+        if heading:
+            flush()
+            found.append({"title": clean_inline(heading.group(1)), "paragraphs": []})
+        elif not line.strip() or RULE.match(line) or re.match(r"^\s*\|.*\|\s*$", line):
+            flush()
+        elif ITEM.match(line):
+            flush()
+            pending.append(ITEM.sub("", line))
+        else:
+            pending.append(line)
+    flush()
+    return [s for s in found if s["title"] or s["paragraphs"]]
+
+
+# ── Pronunciation ───────────────────────────────────────────────────────────
+def pronunciations(paths) -> "list[tuple]":
+    """`word = how it sounds`, one per line. With a capital in the word, case counts."""
+    rules = {}
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                lines = handle.read().splitlines()
+        except FileNotFoundError:
+            continue
+        for line in lines:
+            word, equals, sound = line.partition("=")
+            if equals and word.strip() and not line.lstrip().startswith("#"):
+                rules[word.strip()] = sound.strip()
+    compiled = []
+    for word in sorted(rules, key=len, reverse=True):
+        flags = 0 if word != word.lower() else re.IGNORECASE
+        compiled.append((re.compile(r"(?<!\w)" + re.escape(word) + r"(?!\w)", flags), rules[word]))
+    return compiled
+
+
+def spoken_version(match: "re.Match[str]") -> str:
+    """3.7.11 needs its points said. 1.234.567 is a number and stays as it is."""
+    groups = match.group(0).split(".")
+    if all(len(group) == 3 for group in groups[1:]):
+        return match.group(0)
+    return " punto ".join(groups)
+
+
+def as_it_sounds(text: str, rules) -> str:
+    text = re.sub(r"(?<![\w.])\d+(?:\.\d+){2,}(?![\w]|\.\d)", spoken_version, text)
+    for pattern, sound in rules:
+        text = pattern.sub(lambda _match, sound=sound: sound, text)
+    return text
+
+
+# ── Short parts for the model ───────────────────────────────────────────────
+def split_long(sentence: str) -> "list[str]":
+    """A sentence over the limit is cut at a comma, or at a space when it has none."""
+    pieces = []
+    while len(sentence) > PART_MAX:
+        cut = max(sentence.rfind(mark, 40, PART_MAX) for mark in (", ", "; ", ": "))
+        cut = cut + 1 if cut > 0 else sentence.rfind(" ", 1, PART_MAX)
+        if cut <= 0:
+            cut = PART_MAX
+        pieces.append(sentence[:cut].strip())
+        sentence = sentence[cut:].strip()
+    return pieces + [sentence]
+
+
+def parts(paragraph: str) -> "list[str]":
+    grouped: "list[str]" = []
+    for sentence in re.split(r"(?<=[.!?…])\s+(?=[\"'«(¿¡A-ZÁÉÍÓÚÑ0-9])", paragraph):
+        for piece in split_long(sentence):
+            if grouped and len(grouped[-1]) + len(piece) < PART_MAX:
+                grouped[-1] += " " + piece
+            else:
+                grouped.append(piece)
+    return grouped
+
+
+def timed(paragraphs, rules) -> "list[list]":
+    out = []
+    for paragraph in paragraphs:
+        pieces = parts(as_it_sounds(paragraph, rules))
+        out += [[piece, SENTENCE_PAUSE] for piece in pieces[:-1]]
+        out.append([pieces[-1], PARAGRAPH_PAUSE])
+    return out
+
+
+def read_aloud(section: dict) -> "list[str]":
+    return ([closed(section["title"])] if section["title"] else []) + section["paragraphs"]
+
+
+# ── The engine ──────────────────────────────────────────────────────────────
+def engine_python() -> str:
+    python = os.path.join(HOME, "venv", "bin", "python")
+    if not (os.path.exists(python) and os.path.exists(os.path.join(HOME, "model.safetensors"))):
+        sys.exit("speak: the voice is not installed. Run 'voice-setup'")
+    return python
+
+
+def synthesise(voice: str, items: "list[dict]"):
+    """Yield each finished item, in order, as soon as the engine has it."""
+    engine = subprocess.Popen(
+        [engine_python(), os.path.join(VOICE_DIR, "engine.py")],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    try:
+        json.dump({"model": HOME, "voice": voice, "items": items}, engine.stdin)
+        engine.stdin.close()
+        for line in engine.stdout:
+            yield json.loads(line)
+        if engine.wait() != 0:
+            detail = engine.stderr.read().strip().splitlines()
+            sys.exit("speak: " + (detail[-1] if detail else "the voice engine failed"))
+    finally:
+        if engine.poll() is None:
+            engine.kill()
+
+
+# ── The microphone ──────────────────────────────────────────────────────────
+class _Address(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_uint32) for name in ("selector", "scope", "element")]
+
+
+class Microphone:
+    """Asks CoreAudio whether any program is taking sound in, whatever the device."""
+
+    def __init__(self) -> None:
+        self.fake = os.environ.get("SPEAK_MIC_FILE")
+        try:
+            self.audio = ctypes.CDLL("/System/Library/Frameworks/CoreAudio.framework/CoreAudio")
+        except OSError:
+            self.audio = None
+
+    @staticmethod
+    def _address(code: bytes) -> _Address:
+        return _Address(int.from_bytes(code, "big"), int.from_bytes(b"glob", "big"), 0)
+
+    def _read(self, thing: int, code: bytes, into) -> bool:
+        size = ctypes.c_uint32(ctypes.sizeof(into))
+        return self.audio.AudioObjectGetPropertyData(
+            thing, ctypes.byref(self._address(code)), 0, None, ctypes.byref(size), ctypes.byref(into)
+        ) == 0
+
+    def is_open(self) -> bool:
+        if self.fake:
+            return os.path.exists(self.fake)
+        if not self.audio:
+            return False
+        size = ctypes.c_uint32()
+        if self.audio.AudioObjectGetPropertyDataSize(
+            1, ctypes.byref(self._address(b"prs#")), 0, None, ctypes.byref(size)
+        ):
+            return False
+        programs = (ctypes.c_uint32 * (size.value // 4))()
+        if not self._read(1, b"prs#", programs):
+            return False
+        for program in programs:
+            listening = ctypes.c_uint32()
+            if program and self._read(program, b"piri", listening) and listening.value:
+                return True
+        return False
+
+
+# ── Out loud ────────────────────────────────────────────────────────────────
+def running(tag: str = "") -> "list[int]":
+    """The other speak processes. The name is checked, since a pid is reused."""
+    found = []
+    for name in os.listdir(RUNNING) if os.path.isdir(RUNNING) else []:
+        path = os.path.join(RUNNING, name)
+        command = subprocess.run(
+            ["ps", "-o", "command=", "-p", name], capture_output=True, text=True
+        ).stdout
+        try:
+            if not re.search(r"(?:^|/)speak(?:\s|$)", command):
+                os.remove(path)  # left behind by one that was killed outright
+                continue
+            with open(path, encoding="utf-8") as handle:
+                mine = not tag or handle.read() == tag
+        except OSError:
+            continue
+        if mine and int(name) != os.getpid():
+            found.append(int(name))
+    return found
+
+
+def stop(tag: str = "") -> bool:
+    pids = running(tag)
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    return bool(pids)
+
+
+def take_turn(turn, microphone, patient: bool) -> None:
+    """Return once nobody else is talking and, when patient, no microphone is open."""
+    deadline = time.monotonic() + WAIT_MAX
+    locked = False
+    while True:
+        if not locked:
+            try:
+                fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                locked = True
+            except OSError:
+                pass
+        if locked and not (patient and microphone.is_open()):
+            return
+        if time.monotonic() > deadline:
+            sys.exit(0)
+        time.sleep(0.1)
+
+
+def play(voice: str, texts: "list[list]", patient: bool, tag: str) -> None:
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    if not patient:
+        stop()
+    os.makedirs(RUNNING, exist_ok=True)
+    entry = os.path.join(RUNNING, str(os.getpid()))
+    scratch = tempfile.mkdtemp(prefix="speak-")
+    microphone = Microphone()
+    player = None
+    try:
+        with open(entry, "w", encoding="utf-8") as handle:
+            handle.write(tag)
+        with open(TURN, "w", encoding="utf-8") as turn:
+            take_turn(turn, microphone, patient)
+            items = [
+                {"path": os.path.join(scratch, f"{n:04d}.wav"), "parts": [part]}
+                for n, part in enumerate(texts)
+            ]
+            for done in synthesise(voice, items):
+                player = subprocess.Popen([PLAYER, done["path"]])
+                while player.poll() is None:
+                    if patient and microphone.is_open():
+                        return
+                    time.sleep(0.05)
+                if player.returncode != 0:
+                    sys.exit(f"speak: {PLAYER} could not play the audio")
+                os.remove(done["path"])
+    except KeyboardInterrupt:
+        sys.exit(130)
+    finally:
+        if player and player.poll() is None:
+            player.kill()
+        shutil.rmtree(scratch, ignore_errors=True)
+        try:
+            os.remove(entry)
+        except OSError:
+            pass
+
+
+def play_in_background(voice: str, text: str, patient: bool, tag: str) -> None:
+    engine_python()  # said here, since the detached copy has nowhere to say it
+    child = subprocess.Popen(
+        [sys.executable, os.path.realpath(__file__), "--voice", voice, "--tag", tag]
+        + (["--wait"] if patient else []) + ["-"],
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True, text=True,
+    )
+    child.stdin.write(text)
+    child.stdin.close()
+
+
+def switch_replies(on: bool) -> None:
+    if on:
+        engine_python()
+        os.makedirs(os.path.dirname(REPLIES_ON), exist_ok=True)
+        with open(REPLIES_ON, "w", encoding="utf-8"):
+            pass
+        print("Claude Code replies are read out loud, from the next message on")
+        return
+    if os.path.exists(REPLIES_ON):
+        os.remove(REPLIES_ON)
+    stop()
+    print("Claude Code replies are silent")
+
+
+# ── Into files ──────────────────────────────────────────────────────────────
+def slug(title: str) -> str:
+    plain = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:40].strip("-")
+
+
+def tracks(found: "list[dict]", by: str) -> "list[dict]":
+    if by == "section":
+        return [{"title": s["title"], "texts": read_aloud(s)} for s in found]
+    return [{"title": s["title"], "texts": [text]} for s in found for text in read_aloud(s)]
+
+
+def write_files(voice: str, wanted: "list[dict]", target: str, rules) -> None:
+    if not shutil.which("ffmpeg"):
+        sys.exit("speak: ffmpeg not found. Run 'make brew'")
+    single = target.lower().endswith((".mp3", ".wav"))
+    folder = os.path.dirname(target) if single else target
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    names = [os.path.basename(target)] if single else [
+        "-".join(filter(None, [f"{n:02d}", slug(t["title"])])) + ".mp3"
+        for n, t in enumerate(wanted, 1)
+    ]
+    scratch = tempfile.mkdtemp(prefix="speak-")
+    index = []
+    try:
+        items = [
+            {"path": os.path.join(scratch, f"{n:04d}.wav"), "parts": timed(t["texts"], rules)}
+            for n, t in enumerate(wanted)
+        ]
+        for n, done in enumerate(synthesise(voice, items)):
+            path = os.path.join(folder, names[n])
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", done["path"]]
+                + ([] if path.lower().endswith(".wav") else ["-b:a", "96k"]) + [path],
+                check=True,
+            )
+            os.remove(done["path"])
+            index.append({
+                "file": names[n], "title": wanted[n]["title"],
+                "seconds": round(done["seconds"], 2), "text": "\n\n".join(wanted[n]["texts"]),
+            })
+            print(f"{path}  {done['seconds']:.0f} s")
+    except subprocess.CalledProcessError:
+        sys.exit("speak: ffmpeg could not write the audio")
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    if not single:
+        with open(os.path.join(folder, "index.json"), "w", encoding="utf-8") as handle:
+            json.dump(index, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+
+
+# ── Command line ────────────────────────────────────────────────────────────
+def input_text(words: "list[str]") -> str:
+    if not words or words == ["-"]:
+        if sys.stdin.isatty():
+            sys.exit("speak: nothing to read. Try 'speak --help'")
+        return sys.stdin.read()
+    if len(words) == 1:
+        if os.path.isfile(words[0]):
+            with open(words[0], encoding="utf-8") as handle:
+                return handle.read()
+        if re.fullmatch(r"\S+\.(?:md|markdown|txt)", words[0]):
+            sys.exit(f"speak: {words[0]} does not exist")
+    return " ".join(words)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="speak", description="Read a text out loud, or turn it into audio files.",
+        epilog="speak stop: be quiet now. speak on, speak off: Claude Code replies out loud. Guide: ~/.dotfiles/docs/VOICE.md",
+    )
+    parser.add_argument("text", nargs="*", help="a text, a file, or - for what comes in")
+    parser.add_argument("-o", "--output", help="an .mp3 or .wav file, or a folder")
+    parser.add_argument("--by", choices=("section", "paragraph"), default="section",
+                        help="what each file of a folder holds (default: section)")
+    parser.add_argument("--voice", default="nuno", help="voice name (default: nuno)")
+    parser.add_argument("--background", action="store_true", help="return at once")
+    parser.add_argument("--wait", action="store_true",
+                        help="wait for its turn, and never talk over an open microphone")
+    parser.add_argument("--tag", default="", help="a name to stop it by")
+    parser.add_argument("--show", action="store_true", help="print what would be read")
+    args = parser.parse_args()
+
+    if args.text == ["stop"]:
+        if not stop(args.tag) and not args.tag:
+            print("speak: nothing was playing")
+        return
+    if args.text in (["on"], ["off"]):
+        switch_replies(args.text == ["on"])
+        return
+
+    text = input_text(args.text)
+    found = sections(text)
+    if not found:
+        sys.exit("speak: there is nothing to say in that text")
+    rules = pronunciations(PRONUNCIATION)
+    spoken = [paragraph for section in found for paragraph in read_aloud(section)]
+
+    if args.show:
+        print("\n\n".join(as_it_sounds(paragraph, rules) for paragraph in spoken))
+    elif args.output:
+        single = args.output.lower().endswith((".mp3", ".wav"))
+        wanted = [{"title": found[0]["title"], "texts": spoken}] if single else tracks(found, args.by)
+        write_files(args.voice, wanted, args.output, rules)
+    elif args.background:
+        play_in_background(args.voice, text, args.wait, args.tag)
+    else:
+        play(args.voice, timed(spoken, rules), args.wait, args.tag)
+
+
+if __name__ == "__main__":
+    main()

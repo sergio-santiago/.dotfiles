@@ -10,7 +10,7 @@ SHELL    := /bin/bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install brew link link-dry default-shell doctor colors-check lint brew-maintenance test \
+.PHONY: help install brew link link-dry default-shell voice-setup doctor colors-check lint brew-maintenance test \
         private-init private-status private-push private-pull private-scan \
         memory-snapshot backup-check
 
@@ -43,6 +43,9 @@ default-shell: ## Make Homebrew fish the default login shell
 	if [ -z "$$FISH" ]; then echo "fish not installed. Run 'make brew' first"; exit 1; fi; \
 	grep -qxF "$$FISH" /etc/shells || (echo "$$FISH" | sudo tee -a /etc/shells >/dev/null); \
 	chsh -s "$$FISH" && echo "Default shell set to $$FISH (restart your terminal)"
+
+voice-setup: ## Install the models behind speak and transcribe (also on PATH)
+	@bash "$(DOTFILES)/scripts/bin/voice-setup"
 
 doctor: ## Verify tools, symlinks and environment are healthy
 	@bash "$(DOTFILES)/scripts/doctor.sh"

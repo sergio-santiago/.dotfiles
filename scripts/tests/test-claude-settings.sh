@@ -88,7 +88,7 @@ if git -C "$DOTFILES" ls-files --error-unmatch .claude/settings.json >/dev/null 
 
 ASKED="$(jq -r '.permissions.ask[]?' "$PROJECT" 2>/dev/null | sed -nE 's/^Bash\(make ([a-z-]+) \*\)$/\1/p' | sort)"
 NOT_ASKED=""
-for target in install brew link default-shell brew-maintenance private-init private-push private-pull memory-snapshot; do
+for target in install brew link default-shell voice-setup brew-maintenance private-init private-push private-pull memory-snapshot; do
   grep -qx -- "$target" <<<"$ASKED" || NOT_ASKED+="$target "
 done
 it "every make target that installs, links or touches the private repo asks here"

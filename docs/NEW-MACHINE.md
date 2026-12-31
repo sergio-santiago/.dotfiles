@@ -181,12 +181,21 @@ its row from [STRAIT.md](STRAIT.md#the-calibrated-layout). `brew-maintenance` sa
 release exists, and `strait-update` installs it. A patched build keeps the Accessibility grant across
 updates, the official one needs it again each time.
 
-## 8. Projects with their own dependencies
+## 8. Voice models (speak, transcribe)
+
+```bash
+make voice-setup
+```
+
+It downloads Whisper and the voice, and prints three links for Phonon, which needs a free Hugging Face
+account with its terms accepted. Download those files and run it again. See [VOICE.md](VOICE.md#the-models).
+
+## 9. Projects with their own dependencies
 
 Each project installs its own, from a `Brewfile` and setup steps in its own repository. Nothing
 here installs a dependency that only one project uses.
 
-## 9. Check
+## 10. Check
 
 ```bash
 make doctor

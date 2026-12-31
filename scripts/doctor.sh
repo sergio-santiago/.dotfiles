@@ -40,7 +40,7 @@ head "🛠️  CLI tools (from Brewfile)"
 # poppler's is pdftotext, whisper.cpp's is whisper-cli, and every other name matches
 # its formula. A formula absent from here gets installed by `make brew` and then
 # never checked again.
-REQUIRED=(age bat eza fd ffmpeg fish fzf gh gitleaks hyperfine jq lolcat micro mole nomicswitch pdftotext shellcheck starship tmux whisper-cli zoxide)
+REQUIRED=(age bat eza fd ffmpeg fish fzf gh gitleaks hyperfine jq lolcat micro mole nomicswitch pdftotext shellcheck starship tmux uv whisper-cli zoxide)
 for bin in "${REQUIRED[@]}"; do
   if command -v "$bin" >/dev/null 2>&1; then
     pass "$bin"
@@ -130,6 +130,15 @@ if [[ -e "$HOME/.ssh/config.private" ]]; then
 else
   warn "~/.ssh/config.private missing. Run 'make link'"
 fi
+
+# ── Voice models ────────────────────────────────────────────────────────────
+# Too big for the repo, so `make link` does not bring them back. voice-setup knows
+# which files they are and answers without opening them. A warning and never a
+# failure: only speak and transcribe need them.
+head "🔊 Voice models (optional)"
+while IFS='|' read -r kind text; do
+  if [[ "$kind" == ok ]]; then pass "$text"; else warn "$text"; fi
+done < <(bash "$DOTFILES/scripts/bin/voice-setup" --status)
 
 # ── Homebrew maintenance ────────────────────────────────────────────────────
 # The pull half of the maintenance reminder. The fish greeting only ever reports

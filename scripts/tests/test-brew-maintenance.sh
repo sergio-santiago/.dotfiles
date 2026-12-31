@@ -22,6 +22,9 @@ setup() {
   # No Strait step unless a case asks for one: the real strait-update would go to
   # the network, and the real /Applications/Strait.app says nothing about a test.
   export BREW_MAINTENANCE_STRAIT="$CASE_DIR/no-strait-update"
+  # Nor a voice step, for the same reason.
+  export BREW_MAINTENANCE_VOICE="$CASE_DIR/no-voice-setup"
+  export VOICE_SETUP_DATA="$CASE_DIR/share"
   : >"$FAKE_LOG"
 
   # Defaults describe a healthy machine with nothing to do. Each test overrides
@@ -415,4 +418,33 @@ bm_run
 it "no Strait line when the app is not installed"
 assert_not_contains "$OUT" "strait"
 
-unset BREW_MAINTENANCE_BREW BREW_MAINTENANCE_STAMP BREW_MAINTENANCE_STRAIT STRAIT_UPDATE_APP FAKE_LOG
+# ── The voice models, pinned and updated by nobody ──────────────────────────
+voice_fake() { # check-output exit-code
+  mkdir -p "$VOICE_SETUP_DATA/phonon"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "%s"\nexit %s\n' "$1" "$2" >"$BREW_MAINTENANCE_VOICE"
+  chmod +x "$BREW_MAINTENANCE_VOICE"
+}
+
+setup
+voice_fake "  ! gradium/phonon-40m-es has a newer file" 0
+bm_run
+it "a newer voice model is mentioned"
+assert_contains "$OUT" "gradium/phonon-40m-es has a newer file"
+it "and it reads as fine, never as a warning"
+assert_contains "$OUT" "✓ voice"
+
+setup
+voice_fake "network down" 1
+bm_run
+it "a failed voice check is said plainly and changes nothing else"
+assert_contains "$OUT" "could not check for newer models"
+assert_contains "$OUT" "0 failed"
+
+setup
+voice_fake "  ! something newer" 0
+rm -rf "$VOICE_SETUP_DATA"
+bm_run
+it "no voice line when the models are not installed"
+assert_not_contains "$OUT" "voice"
+
+unset BREW_MAINTENANCE_BREW BREW_MAINTENANCE_STAMP BREW_MAINTENANCE_STRAIT BREW_MAINTENANCE_VOICE STRAIT_UPDATE_APP VOICE_SETUP_DATA FAKE_LOG
