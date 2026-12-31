@@ -82,6 +82,9 @@ assert_eq "" "$HLOG"
 hook s2 PreToolUse '{tool_name: "AskUserQuestion", tool_input: {questions: [{question: "¿Seguimos?", options: []}]}}'
 it "a question with options is read"
 assert_eq "say [s2] ¿Seguimos?" "$HLOG"
+hook s2 PostToolUse '{tool_name: "AskUserQuestion"}'
+it "and stops being read once it is answered"
+assert_eq "stop s2" "$HLOG"
 
 hook s2 Stop "$(reply "$SPOKEN")" CLAUDE_CODE_ENTRYPOINT=sdk-cli
 it "a session with nobody in front never talks"
@@ -96,7 +99,7 @@ assert_eq "0" "$HRC$HOUT"
 it "and so it does with an input that is not JSON"
 assert_eq "0" "$(printf 'null' | env HOME="$RP/home" SPEAK_STATE="$RP/state" CLAUDE_CODE_ENTRYPOINT=cli python3 -B "$REPLIES" 2>&1; echo $?)"
 
-# ── One tab or the whole Mac ────────────────────────────────────────────────
+# ── The default and each session ──────────────────────────────────────────────
 # The real speak writes the choice, and the hook and the status line have to read the
 # same thing in it: three readers of the same files, in two languages.
 mkdir -p "$RP/voice/venv/bin"; : >"$RP/voice/model.safetensors"; : >"$RP/voice/venv/bin/python"
@@ -111,46 +114,62 @@ seen() { # tab → what the hook does, then what the status line shows
   rm -rf "$RP/cache/speak/asked"
   hook s9 UserPromptSubmit '{}' TERM_SESSION_ID="w0t0p0:$1"
   icon="$(env HOME="$RP/home" SPEAK_STATE="$RP/state" TERM_SESSION_ID="w0t0p0:$1" \
-    bash -c 'source "$1"; build_speaker_tag' _ "$DOTFILES/claude/statusline.sh" | sed $'s/\x1b\\[[0-9;]*m//g')"
-  case "$icon" in " 󰕾") icon=speaker ;; " 󰖁") icon=crossed ;; "") icon=none ;; esac
+    bash -c 'source "$1"; build_voice_tag' _ "$DOTFILES/claude/statusline.sh" | sed $'s/\x1b\\[[0-9;]*m//g')"
+  case "$icon" in "󰗋") icon=shown ;; "󰻔") icon=crossed ;; esac
   printf '%s %s' "$([[ -n "$HOUT" ]] && echo talks || echo silent)" "$icon"
 }
 
-it "with the voice in no use, a tab is silent and shows nothing"
-assert_eq "silent none" "$(seen AAA)"
-switch AAA "" on
-it "on from a terminal makes every tab talk"
-assert_eq "talks speaker, talks speaker" "$(seen AAA), $(seen BBB)"
-switch AAA 1 off
-it "off from inside Claude Code silences that tab, with the speaker crossed out"
+start() { # tab source → a session opens, or goes on after a /clear
+  hook s9 SessionStart "{source: \"$2\"}" TERM_SESSION_ID="w0t0p0:$1"
+}
+start AAA startup
+it "with the voice never turned on, a session opens silent"
 assert_eq "silent crossed" "$(seen AAA)"
-it "and no other"
-assert_eq "talks speaker" "$(seen BBB)"
-switch CCC "" off
-it "off from a terminal silences every tab and forgets what each one chose"
-assert_eq "silent none, silent none" "$(seen AAA), $(seen BBB)"
-switch BBB 1 on
-it "with the rest silent, one tab can talk"
-assert_eq "silent none, talks speaker" "$(seen AAA), $(seen BBB)"
-switch BBB 1 on --all
-it "--all from inside Claude Code is for every tab"
-assert_eq "talks speaker" "$(seen AAA)"
+it "and opening it adds nothing to the conversation"
+start AAA startup
+assert_eq "" "$HOUT$HLOG"
+
+switch ZZZ "" claude on
+it "on from a terminal leaves the open session as it was"
+assert_eq "silent crossed" "$(seen AAA)"
+start BBB startup
+it "and the next one opens talking"
+assert_eq "talks shown" "$(seen BBB)"
+
+switch BBB 1 claude off
+it "off from inside Claude Code silences that session"
+assert_eq "silent crossed" "$(seen BBB)"
+start BBB clear
+it "which stays silent after a /clear"
+assert_eq "silent crossed" "$(seen BBB)"
+start BBB startup
+it "and a new one in the same tab opens with the default again"
+assert_eq "talks shown" "$(seen BBB)"
+
+switch ZZZ "" claude off
+it "off from a terminal leaves the open session talking"
+assert_eq "talks shown" "$(seen BBB)"
+switch ZZZ "" claude off --all
+it "with --all the open ones change too"
+assert_eq "silent crossed, silent crossed" "$(seen AAA), $(seen BBB)"
+switch ZZZ "" claude on --all
+assert_eq "talks shown, talks shown" "$(seen AAA), $(seen BBB)"
 
 slash() { # tab args → /speak as Claude Code hands it over
   hook s9 UserPromptExpansion "{command_name: \"speak\", command_args: \"$2\"}" TERM_SESSION_ID="w0t0p0:$1" \
     SPEAK_COMMAND="$DOTFILES/scripts/bin/speak" SPEAK_HOME="$RP/voice"
   jq -r '"\(.decision): \(.reason)"' <<<"$HOUT"
 }
-it "/speak off silences the tab and never reaches Claude"
-assert_eq "block: This tab is silent" "$(slash AAA off)"
-assert_eq "silent crossed, talks speaker" "$(seen AAA), $(seen BBB)"
-it "/speak alone changes what the tab does"
-assert_eq "block: This tab talks, from its next message on" "$(slash AAA "")"
-assert_eq "block: This tab is silent" "$(slash AAA "")"
+it "/speak off silences the session and never reaches Claude"
+assert_eq "block: This session is silent" "$(slash AAA off)"
+assert_eq "silent crossed, talks shown" "$(seen AAA), $(seen BBB)"
+it "/speak alone changes what the session does"
+assert_eq "block: This session talks, from its next reply on" "$(slash AAA "")"
+assert_eq "block: This session is silent" "$(slash AAA "")"
 it "/speak with anything else explains itself instead of reading it"
 assert_contains "$(slash AAA "hola")" "block: Use /speak on"
 
-it "settings.json runs it on the four events it handles"
-assert_eq "PreToolUse:AskUserQuestion Stop: UserPromptExpansion:speak UserPromptSubmit:" "$(jq -r '.hooks | to_entries[] | .key as $e | .value[] |
+it "settings.json runs it on the six events it handles"
+assert_eq "PostToolUse:AskUserQuestion PreToolUse:AskUserQuestion SessionStart: Stop: UserPromptExpansion:speak UserPromptSubmit:" "$(jq -r '.hooks | to_entries[] | .key as $e | .value[] |
   select(any(.hooks[]; .command == "~/.claude/hooks/speak-replies.py")) | "\($e):\(.matcher // "")"' \
   "$DOTFILES/claude/settings.json" | sort | tr '\n' ' ' | sed 's/ $//')"

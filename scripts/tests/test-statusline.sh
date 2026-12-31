@@ -233,23 +233,23 @@ print(bar.count("▓"), len(bar))
 
 for level in low medium high xhigh max ultra; do
   it "effort $level: shows by name after the context window"
-  assert_eq "Opus 1.0 ┊ 1M ┊ O $level" "$(sl_settings 1000000 "{\"level\":\"$level\"}")"
+  assert_eq "Opus 1.0 · O  ┊ 1M · O $level" "$(sl_settings 1000000 "{\"level\":\"$level\"}")"
 done
 
 it "a window under a million reads in K"
-assert_eq "Opus 1.0 ┊ 200K ┊ O high" "$(sl_settings 200000 '{"level":"high"}')"
+assert_eq "Opus 1.0 · O  ┊ 200K · O high" "$(sl_settings 200000 '{"level":"high"}')"
 
 it "a window between two millions keeps one decimal"
-assert_eq "Opus 1.0 ┊ 1.5M ┊ O high" "$(sl_settings 1500000 '{"level":"high"}')"
+assert_eq "Opus 1.0 · O  ┊ 1.5M · O high" "$(sl_settings 1500000 '{"level":"high"}')"
 
 it "a model with no effort level leaves no separator behind"
-assert_eq "Opus 1.0 ┊ 1M" "$(sl_settings 1000000 null)"
+assert_eq "Opus 1.0 · O  ┊ 1M" "$(sl_settings 1000000 null)"
 
 it "no window yet leaves one separator before the effort level"
 assert_contains "$(sl_settings null '{"level":"high"}')" " ┊ O high"
 
-it "with neither, the model stands alone"
-assert_eq "Opus 1.0" "$(sl_settings null null)"
+it "with neither, the model stands alone with its voice"
+assert_eq "Opus 1.0 · O" "$(sl_settings null null)"
 
 it "a missing effort level does not shift the usage row"
 assert_contains "$(sl_model "Opus 1.0" 1000000 null | sed -n 4p)" "50%"
@@ -261,15 +261,27 @@ for model in "X" "Opus 1.0" "A model with a long name"; do
   assert_eq "1 1" "$(sl_tag_columns <<< "$OUT" | sort -u | grep -c .) $(sl_geometry <<< "$OUT" | sort -u | grep -c .)"
 done
 
+# The voice icon always shows, so a session that talks and one that does not draw the
+# same box, down to the last cell.
+sl_voice() { sl_model "Opus 1.0" 1000000 '{"level":"high"}'; }
+SILENT="$(sl_voice)"
+mkdir -p "$SL_HOME/.config/speak"; : > "$SL_HOME/.config/speak/replies-on"
+TALKING="$(sl_voice)"
+rm -r "$SL_HOME/.config/speak"
+it "a silent session shows the voice crossed out"
+assert_contains "$SILENT" "󰻔"
+it "one that talks shows it whole, and nothing else changes"
+assert_eq "$SILENT" "${TALKING/󰗋/󰻔}"
+
 it "a longer bar still fills in proportion"
-assert_eq "15 31" "$(sl_usage_bar <<< "$OUT")"
+assert_eq "18 36" "$(sl_usage_bar <<< "$OUT")"
 
 it "with no effort level the bars keep their shortest length"
 assert_eq "5 10" "$(sl_model "Opus 1.0" 1000000 null | sl_usage_bar)"
 
 OUT="$(sl_model "Opus 1.0" 1000000 '{"level":"high"}' 100)"
 it "100% is a cell wider, and its bar gives that cell up to keep the column"
-assert_eq "1 11 12" "$(sl_tag_columns <<< "$OUT" | sort -u | grep -c .) $(sl_usage_bar <<< "$OUT")"
+assert_eq "1 16 17" "$(sl_tag_columns <<< "$OUT" | sort -u | grep -c .) $(sl_usage_bar <<< "$OUT")"
 
 # The usage bar on its own: thirds of a cell, and the line at the time gone. A cell
 # in colour prints as its glyph, an empty one as a dot, since both can be ░.

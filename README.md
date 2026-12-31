@@ -65,7 +65,7 @@ This repository contains my personal macOS development environment configuration
     - Global instructions, behaviour rules, hooks, settings and a custom status line, all tracked in
       `claude/`.
     - Auto mode decides, except for a closed list of git and GitHub actions that ask with a readable card.
-    - With `speak on`, each session says out loud what it has done, with a voice that runs on this Mac.
+    - With `speak claude on`, new sessions say out loud what they have done, with a voice that runs on this Mac.
     - What the status line shows, what asks or is denied and why, the spoken replies and the defaults:
       [docs/CLAUDE-CODE.md](docs/CLAUDE-CODE.md).
 - 🐙 **GitHub CLI (gh)**

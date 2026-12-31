@@ -45,7 +45,9 @@ The colour of the bar follows the zone, green to red, and red starts at `compact
 `autoCompactWindow` is set to 1M in `settings.json`, so compacting is a manual call and
 auto-compaction is only a safety net.
 
-A speaker follows the folder when the [spoken replies](#spoken-replies) are in use.
+After the model name, a person talking says whether the [spoken replies](#spoken-replies) are on in this
+session, in pink, or off, crossed out in grey. In that row a dot joins two that go together, the model and
+its voice, the window and the effort, and a dotted line splits the two pairs.
 
 The project icon comes from marker files in the repo root (framework, language, runtime or build tool,
 falling back to a folder icon). Frameworks and languages are also looked for one directory down, so a
@@ -130,18 +132,20 @@ change the shell or touch the private repo.
 
 ## Spoken replies
 
-Dictating a prompt is quick and reading the answer is not. With `speak on`, every session says out loud
+Dictating a prompt is quick and reading the answer is not. With the voice on, a session says out loud
 what it has done and what it needs, while the code and the tables stay on screen. Off by default on a new
 machine.
 
 | Command | Where | Effect |
 |---------|-------|--------|
-| `speak on`, `speak off` | a terminal | every tab, forgetting what each one had chosen |
-| `/speak on`, `/speak off` | inside Claude Code | only that tab. `/speak` alone changes it. The hook answers, so it costs no turn |
+| `speak claude on`, `speak claude off` | a terminal | how the sessions opened from now on start. The open ones stay as they are |
+| the same with `--all` | a terminal | that, and the open ones too |
+| `/speak on`, `/speak off` | inside Claude Code | only that session. `/speak` alone changes it. The hook answers, so it costs no turn |
 | `speak stop` | anywhere | cuts what is being said, and nothing else changes |
 
-A tab keeps its choice after a `/clear` or a new `claude` in it. The status line shows it after the folder:
-󰕾 when the tab talks, 󰖁 when it was silenced, and nothing while the voice is not in use.
+A session keeps its choice after a `/clear`, and a new one in the same tab starts from the default again.
+The status line always shows it after the model: 󰗋 in pink when the session talks, 󰻔 in grey when it
+does not.
 
 What is heard is not the reply. `hooks/speak-replies.py` asks Claude to end each one with a short
 paragraph written for the ear, a quote marked with 🔊, and reads that one. A question with options is read too,
@@ -150,9 +154,10 @@ since it waits for an answer in the middle of a turn.
 - **It never talks over an open microphone.** It stops the moment one opens, in any tab or app, and
   waits for it to close before starting. So it is quiet while you dictate and during a call. After three
   minutes of waiting, it gives up.
-- **Tabs take turns.** Two that finish together are heard one after the other, and each says its
+- **Sessions take turns.** Two that finish together are heard one after the other, and each says its
   project when it is not the one heard last.
-- **A new prompt silences its own tab**, not the others.
+- **A new prompt silences its own session**, not the others, and so does answering a question it was
+  reading. Typing alone does not: `/speak stop` is the way to cut it without sending anything.
 - `claude -p` and subagents never talk.
 
 The voice and the command are in [VOICE.md](VOICE.md).

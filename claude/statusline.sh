@@ -4,9 +4,9 @@
 #
 # Description:
 #   Generates a responsive 2-column boxed statusline showing:
-#     Left column:  project icon + folder + speaker, git branch + commits to push or pull,
+#     Left column:  project icon + folder, git branch + commits to push or pull,
 #                   changed files + diff stats (+added / -deleted)
-#     Right column: AI model + context window + effort level,
+#     Right column: AI model + voice + context window + effort level,
 #                   context bar + zone tag, usage bar + reset time
 #
 #   Column widths auto-fit the longest cell on each side (responsive layout).
@@ -50,14 +50,18 @@
 # Output:
 #   5-line table with ANSI colors:
 #     ╭──────────────────────┬──────────────────────────╮
-#     │  folder 󰕾           │ 󰧑 Model ┊ size ┊ 󰪣 level │
+#     │  folder             │ 󰧑 Model ┊ size ┊ 󰪣 level │
 #     │ 󰘬 branch ⇡N ⇣N $N    │ ctx% context-bar 󰖙 zone  │
 #     │ +N !N ?N (N+ 󰓢 -N)   │ use% usage-bar 󱎫 reset   │
 #     ╰──────────────────────┴──────────────────────────╯
 #
-# Speaker, after the folder: 󰕾 when this tab says its replies out loud, 󰖁 when it was
-# told to be silent, nothing while the voice is not in use. It reads the files
-# `speak on` and `speak off` write (scripts/bin/speak).
+# Voice, after the model name: 󰗋 in pink when this session says its replies out loud,
+# 󰻔 in grey when it does not. It reads the files of `speak claude on` and
+# `off` (scripts/bin/speak).
+#
+# Separators of the model row: a dot joins two that go together (the model and its voice,
+# the window and the effort), a dotted line splits the two pairs. The voice always shows,
+# so the row keeps its shape.
 #
 # External dependencies: jq, python3 (both typically pre-installed on macOS).
 # Optional: lolcat, rainbows the model name when present.
@@ -89,6 +93,7 @@ readonly COLOR_PURPLE=$'\033[38;2;189;147;249m'   # Clock icon and the time mark
 readonly COLOR_RED=$'\033[38;2;255;85;85m'        # Deleted lines and files, conflicts, compact! context zone
 readonly COLOR_WINDOW=$'\033[38;2;166;173;200m'   # Context window (blue-grey, no other cell uses it)
 readonly COLOR_EFFORT=$'\033[38;2;177;185;249m'   # Effort level (the lavender Claude Code gives inline code)
+readonly COLOR_PINK=$'\033[38;2;240;166;220m'     # The voice, in a session that says its replies out loud
 readonly COLOR_DIM=$'\033[38;2;108;108;108m'      # Placeholders, zero counts, leading zeros, separators after the model
 readonly COLOR_DIM_BRIGHT=$'\033[38;2;170;170;170m' # Diff arrows when changes present, commits and stash after the branch, parentheses
 readonly COLOR_BAR_EMPTY=$'\033[38;2;70;70;70m'     # Empty part of both bars, darker than the dim text so it stays in the background
@@ -106,8 +111,9 @@ readonly ICON_GIT_CHERRY=""
 readonly ICON_GIT_REVERTING=""
 readonly ICON_GIT_DETACHED="󰃻"
 readonly ICON_AI="󰧑"
-readonly ICON_SPEAKER="󰕾"
-readonly ICON_SPEAKER_OFF="󰖁"
+readonly ICON_VOICE="󰗋"
+readonly ICON_VOICE_OFF="󰻔"
+readonly ICON_PAIR_SEPARATOR="·" # Joins two of a pair, where the dotted line splits
 readonly ICON_CONFLICT="="
 readonly ICON_STAGED="+"
 readonly ICON_MODIFIED="!"
@@ -776,12 +782,12 @@ format_window() {
 }
 
 ################################################################################
-# The speaker after the folder name, with its leading space, or nothing
-#   A tab that chose for itself has a file named after it, holding on or off. The
-#   rest follow the one for the whole Mac. Only builtins: this runs on every repaint.
+# The voice icon that follows the model name
+#   Each session has a file named after its tab, holding on or off. One that opened
+#   before there was a file follows the default. Only builtins: this runs on every repaint.
 ################################################################################
-build_speaker_tag() {
-    local state="${SPEAK_STATE:-$HOME/.config/speak}" tab="${TERM_SESSION_ID:-}" choice=""
+build_voice_tag() {
+    local state="${SPEAK_STATE:-$HOME/.config/speak}" tab="${TERM_SESSION_ID:-}" choice=off
     tab="${tab##*:}"
     tab="${tab//[^a-zA-Z0-9_-]/}"
     if [[ -n "$tab" && -r "$state/tabs/$tab" ]]; then
@@ -790,8 +796,8 @@ build_speaker_tag() {
         choice=on
     fi
     case "$choice" in
-        on)  printf ' %s%s%s' "$COLOR_CYAN" "$ICON_SPEAKER" "$COLOR_RESET" ;;
-        off) printf ' %s%s%s' "$COLOR_DIM" "$ICON_SPEAKER_OFF" "$COLOR_RESET" ;;
+        on) printf '%s%s%s' "$COLOR_PINK" "$ICON_VOICE" "$COLOR_RESET" ;;
+        *)  printf '%s%s%s' "$COLOR_DIM" "$ICON_VOICE_OFF" "$COLOR_RESET" ;;
     esac
 }
 
@@ -882,7 +888,6 @@ format_statusline() {
     local display_icon="${lang_icon:-$ICON_FOLDER}"
     local left_1
     left_1=$(printf '%s%s %s%s' "$COLOR_BLUE" "$display_icon" "$folder_name" "$COLOR_RESET")
-    left_1+=$(build_speaker_tag)
 
     local left_2
     if [[ -n "$git_info" ]]; then
@@ -909,6 +914,11 @@ format_statusline() {
 
     # The brain icon and the space after it take 2 cells
     local model_width=$(( 2 + ${#model_name} ))
+    local voice
+    voice=$(build_voice_tag)
+    # The icon is drawn wider than its cell, so it takes two and keeps its margin
+    right_1+=$(printf ' %s%s %s ' "$COLOR_DIM" "$ICON_PAIR_SEPARATOR" "$voice")
+    model_width=$(( model_width + SEPARATOR_WIDTH + 2 ))
     local window
     window=$(format_window "$context_window")
     if [[ -n "$window" ]]; then
@@ -922,7 +932,9 @@ format_statusline() {
     local icon_column=$(( PERCENT_WIDTH + 1 + MIN_BAR_LENGTH + 1 ))
     if [[ -n "$effort_level" ]]; then
         (( model_width + SEPARATOR_WIDTH > icon_column )) && icon_column=$(( model_width + SEPARATOR_WIDTH ))
-        right_1+=$(printf '%*s%s%s %s' $(( icon_column - model_width - 2 )) '' "$COLOR_DIM" "$ICON_MODEL_SEPARATOR" "$(build_effort_tag "$effort_level")")
+        local effort_separator="$ICON_PAIR_SEPARATOR"
+        [[ -n "$window" ]] || effort_separator="$ICON_MODEL_SEPARATOR"
+        right_1+=$(printf '%*s%s%s %s' $(( icon_column - model_width - 2 )) '' "$COLOR_DIM" "$effort_separator" "$(build_effort_tag "$effort_level")")
     fi
 
     local context_bar percent_color

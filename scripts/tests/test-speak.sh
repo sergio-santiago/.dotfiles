@@ -162,11 +162,15 @@ mkdir -p "$SP/cache/speak/running"; : >"$SP/cache/speak/running/$$"
 it "stop never kills a process that is not speak, even with its number on file"
 assert_contains "$(speak_run stop)" "nothing was playing"
 
-speak_run on >/dev/null
-it "on leaves the mark the Claude Code hook looks for"
+speak_run claude on >/dev/null
+it "claude on leaves the mark the Claude Code hook looks for"
 assert_file "$SP/home/.config/speak/replies-on"
-speak_run off >/dev/null
-it "and off removes it"
+it "claude alone says how new sessions open"
+assert_contains "$(speak_run claude)" "sessions talk"
+it "and on by itself is a word like any other"
+assert_eq "on." "$(speak_run --show on)"
+speak_run claude off >/dev/null
+it "claude off removes the mark"
 assert_no_file "$SP/home/.config/speak/replies-on"
 unset SPEAK_MIC_FILE
 
