@@ -59,9 +59,43 @@
         ]
       }
     ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/speak-replies.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
-        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/speak-replies.py",
+            "timeout": 5,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/speak-replies.py",
+            "timeout": 5,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
         "hooks": [
           {
             "type": "command",
@@ -95,7 +129,7 @@
     ],
     "UserPromptExpansion": [
       {
-        "matcher": "speak",
+        "matcher": "speak|shh",
         "hooks": [
           {
             "type": "command",

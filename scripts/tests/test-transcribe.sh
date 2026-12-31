@@ -13,7 +13,7 @@
 TRANSCRIBE="$DOTFILES/scripts/bin/transcribe"
 TR="$(mktemp -d "$SCRATCH/transcribe.XXXXXX")"
 mkdir -p "$TR/bin"
-: >"$TR/model.bin"; : >"$TR/call.mp4"; echo "Acme, MIA" >"$TR/glossary.txt"
+: >"$TR/model.bin"; : >"$TR/call.mp4"; echo "Acme, Nova" >"$TR/glossary.txt"
 
 printf '#!/bin/sh\nexit 0\n' >"$TR/bin/ffmpeg"
 cat >"$TR/bin/whisper-cli" <<'FAKE'
@@ -66,7 +66,7 @@ assert_contains "$(cat "$TR/out.srt")" "00:00:09,000 --> 00:01:10,500"
 
 transcribe_run good "$TR/call.mp4" --glossary "$TR/glossary.txt" >/dev/null
 it "the glossary reaches Whisper"
-assert_contains "$(cat "$TR/log")" "--prompt Acme, MIA"
+assert_contains "$(cat "$TR/log")" "--prompt Acme, Nova"
 
 it "the language is Spanish unless told otherwise"
 assert_contains "$(cat "$TR/log")" "-l es"

@@ -21,7 +21,8 @@ This repository contains my personal macOS development environment configuration
     - Public/private split config, managed from `.dotfiles/ssh` and using 1Password SSH agent for secure key management.
 - 🗝️ **A linked private repo**
     - This repo is public, so the files that name real machines live in a separate **private** one,
-      `dotfiles-private`. It holds SSH host aliases and work git identities, and no credentials.
+      `dotfiles-private`. It holds SSH host aliases, work git identities and a few settings of this machine,
+      and no credentials.
     - Driven from here with `make private-push` / `make private-pull`. **Nothing syncs by itself**:
       no hook, no daemon, no scheduled job. `make doctor` tells you when it has drifted.
     - Every file is screened for credential-shaped content before it is copied, and a single hit
@@ -65,9 +66,12 @@ This repository contains my personal macOS development environment configuration
     - Global instructions, behaviour rules, hooks, settings and a custom status line, all tracked in
       `claude/`.
     - Auto mode decides, except for a closed list of git and GitHub actions that ask with a readable card.
-    - With `speak claude on`, new sessions say out loud what they have done, with a voice that runs on this Mac.
-    - What the status line shows, what asks or is denied and why, the spoken replies and the defaults:
+    - What the status line shows, what asks or is denied and why, the rules and the defaults:
       [docs/CLAUDE-CODE.md](docs/CLAUDE-CODE.md).
+- 🔊 **Voice**
+    - Claude Code sessions say out loud what they have done, what they ask and the permissions they need, taking turns.
+    - `speak` reads any text or turns it into MP3, and `transcribe` turns a video or an audio into text.
+    - All of it on this Mac, offline and free. See [Voice](#-voice) and [docs/VOICE.md](docs/VOICE.md).
 - 🐙 **GitHub CLI (gh)**
     - GitHub command-line tool configured with SSH protocol.
 
@@ -87,6 +91,7 @@ This repository contains my personal macOS development environment configuration
     - [⚡ Quick start](#-quick-start)
     - [📦 Install dependencies with Brewfile](#-install-dependencies-with-brewfile)
     - [🍺 Homebrew maintenance](#-homebrew-maintenance)
+    - [🔊 Voice](#-voice)
     - [🔗 Symlink configs](#-symlink-configs)
     - [🐟 Set fish as the default shell](#-set-fish-as-the-default-shell)
     - [🧠 Git identities (multi-account)](#-git-identities-multi-account)
@@ -101,7 +106,7 @@ This repository contains my personal macOS development environment configuration
 - [🍺 Homebrew maintenance in detail](docs/HOMEBREW.md)
 - [🗝️ The private repo in detail](docs/PRIVATE.md)
 - [🖱️ Pointer crossing between displays (Strait)](docs/STRAIT.md)
-- [🔊 Voice: speak and transcribe](docs/VOICE.md)
+- [🔊 Voice in detail: Claude Code out loud, speak and transcribe](docs/VOICE.md)
 - [🧪 What each test covers](docs/TESTS.md)
 
 ---
@@ -280,6 +285,7 @@ git clone https://github.com/sergio-santiago/.dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
 make install          # installs Brewfile packages + symlinks every config
 make default-shell    # set fish as the default login shell
+make voice-setup      # optional: the models behind speak and transcribe
 make doctor           # verify tools, symlinks and environment
 ```
 
@@ -392,6 +398,23 @@ the reminder works: [docs/HOMEBREW.md](docs/HOMEBREW.md).
 
 ---
 
+### 🔊 Voice
+
+```bash
+make voice-setup        # once: installs the two models, outside the repo
+speak claude on         # new Claude Code sessions talk. /speak changes one, Ctrl+Q skips
+speak notes.md          # read a file out loud, or -o audio/ for MP3 files
+transcribe call.mp4     # a video or an audio into text
+```
+
+With several sessions open they take turns, stay quiet while you dictate or write, and say the topic of
+each one. Everything runs on this Mac: no account to use it, no quota, and nothing leaves it.
+
+Every command, the rules of the turns, the models and their licence, and what to do when it fails:
+[docs/VOICE.md](docs/VOICE.md).
+
+---
+
 ### 🔗 Symlink configs
 
 The recommended way is the installer, which creates every symlink, backs up anything it would
@@ -417,8 +440,8 @@ It wires the repo into `$HOME` like this:
 | `micro/{settings.json,colorschemes/…}` | `~/.config/micro/…` |
 | `bat/themes` | `~/.config/bat/themes` |
 | `gh/config.yml` | `~/.config/gh/config.yml` |
-| `claude/{CLAUDE.md,settings.json,statusline.sh}` | `~/.claude/…` |
-| `claude/{rules,hooks,skills/speak}` | `~/.claude/…` |
+| `claude/{CLAUDE.md,settings.json,keybindings.json,statusline.sh}` | `~/.claude/…` |
+| `claude/{rules,hooks,skills/speak,skills/shh}` | `~/.claude/…` |
 | `scripts/bin/{brew-maintenance,slack-clip,speak,strait-update,transcribe,voice-setup}` | `~/.local/bin/…` |
 
 <details>
@@ -462,6 +485,8 @@ ln -sfh ~/.dotfiles/claude/statusline.sh ~/.claude/statusline.sh
 ln -sfh ~/.dotfiles/claude/rules ~/.claude/rules
 ln -sfh ~/.dotfiles/claude/hooks ~/.claude/hooks
 ln -sfh ~/.dotfiles/claude/skills/speak ~/.claude/skills/speak
+ln -sfh ~/.dotfiles/claude/skills/shh ~/.claude/skills/shh
+ln -sfh ~/.dotfiles/claude/keybindings.json ~/.claude/keybindings.json
 ln -sfh ~/.dotfiles/scripts/bin/brew-maintenance ~/.local/bin/brew-maintenance
 ln -sfh ~/.dotfiles/scripts/bin/slack-clip ~/.local/bin/slack-clip
 ln -sfh ~/.dotfiles/scripts/bin/speak ~/.local/bin/speak
@@ -553,8 +578,8 @@ and `.claude/settings.json`.
 ### 🪄 Manual steps (not automatable)
 
 A few things can't be symlinked and are done by hand on a new machine: 1Password and its SSH agent,
-Chrome and its profiles, iTerm2's preferences, the private SSH hosts, the claude.ai connectors and the
-Context7 MCP server. [docs/NEW-MACHINE.md](docs/NEW-MACHINE.md) has them in the order that works.
+Chrome and its profiles, iTerm2's preferences, the private SSH hosts, the claude.ai connectors, the
+Context7 MCP server and the voice model that asks for an account. [docs/NEW-MACHINE.md](docs/NEW-MACHINE.md) has them in the order that works.
 
 ---
 

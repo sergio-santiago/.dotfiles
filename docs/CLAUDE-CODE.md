@@ -1,7 +1,7 @@
 # 🤖 Claude Code
 
-Global instructions (`CLAUDE.md`), behaviour rules (`rules/`), hooks, settings and a custom
-`statusline.sh`, all tracked in `~/.dotfiles/claude/` and symlinked into `~/.claude/` by `make link`.
+Global instructions (`CLAUDE.md`), behaviour rules (`rules/`), hooks, two commands (`skills/`), a key
+(`keybindings.json`), settings and a custom `statusline.sh`, all tracked in `~/.dotfiles/claude/` and symlinked into `~/.claude/` by `make link`.
 Installing Claude Code and what lives outside this repo: [NEW-MACHINE.md](NEW-MACHINE.md), steps 4
 and 5.
 
@@ -132,35 +132,13 @@ change the shell or touch the private repo.
 
 ## Spoken replies
 
-Dictating a prompt is quick and reading the answer is not. With the voice on, a session says out loud
-what it has done and what it needs, while the code and the tables stay on screen. Off by default on a new
-machine.
+With the voice on, each session says out loud what it has done, what it asks and the permissions it needs,
+and several sessions take turns. `speak claude on` in a terminal sets how new sessions start, `/speak`
+changes one, and Ctrl+Q skips what is being said. `hooks/speak-replies.py` does it, with the words that
+`guard_cards.py` leaves for each card.
 
-| Command | Where | Effect |
-|---------|-------|--------|
-| `speak claude on`, `speak claude off` | a terminal | how the sessions opened from now on start. The open ones stay as they are |
-| the same with `--all` | a terminal | that, and the open ones too |
-| `/speak on`, `/speak off` | inside Claude Code | only that session. `/speak` alone changes it. The hook answers, so it costs no turn |
-| `speak stop` | anywhere | cuts what is being said, and nothing else changes |
-
-A session keeps its choice after a `/clear`, and a new one in the same tab starts from the default again.
-The status line always shows it after the model: 󰗋 in pink when the session talks, 󰻔 in grey when it
-does not.
-
-What is heard is not the reply. `hooks/speak-replies.py` asks Claude to end each one with a short
-paragraph written for the ear, a quote marked with 🔊, and reads that one. A question with options is read too,
-since it waits for an answer in the middle of a turn.
-
-- **It never talks over an open microphone.** It stops the moment one opens, in any tab or app, and
-  waits for it to close before starting. So it is quiet while you dictate and during a call. After three
-  minutes of waiting, it gives up.
-- **Sessions take turns.** Two that finish together are heard one after the other, and each says its
-  project when it is not the one heard last.
-- **A new prompt silences its own session**, not the others, and so does answering a question it was
-  reading. Typing alone does not: `/speak stop` is the way to cut it without sending anything.
-- `claude -p` and subagents never talk.
-
-The voice and the command are in [VOICE.md](VOICE.md).
+What is heard and when, the rules of the line and what to do when it fails:
+[VOICE.md](VOICE.md#claude-code-out-loud).
 
 ## Connectors
 
@@ -181,8 +159,23 @@ Two limits of that list:
 
 ## Defaults
 
-Auto mode, effort saved per model (`modelSettings`), Spanish responses, voice dictation, fullscreen TUI,
-and no AI attribution in commits/PRs, session link trailer included.
+What `claude/settings.json` sets, besides the permissions, the hooks and the status line above:
+
+| Setting | Effect |
+|---------|--------|
+| `permissions.defaultMode` | auto mode |
+| `modelSettings` | the effort level, saved per model |
+| `autoCompactWindow` | 1M, so compacting is a manual call |
+| `language` | replies in Spanish |
+| `voice` | dictation by holding the space bar |
+| `tui` | fullscreen, with `CLAUDE_CODE_SCROLL_SPEED` for the wheel |
+| `attribution` | no AI attribution in commits and PRs, session link trailer included |
+| `remoteControlAtStartup`, `agentPushNotifEnabled` | every session can be followed from the phone, and notifies there |
+| `preferredNotifChannel` | an iTerm notification with its sound when a session waits |
+| `autoContinueAtUsageLimit` | goes on by itself when the 5-hour limit resets |
+| `disableAgentView` | no agent view nor background agents: each session is a tab of iTerm |
+| `pluginConfigs` | loads a project's `AGENTS.md` as well as its `CLAUDE.md` |
+| `skipDangerousModePermissionPrompt`, `skipWorkflowUsageWarning` | two warnings already read |
 
 The automatic session recap is off (`awaySummaryEnabled`), because it is generated outside the hook
 pipeline and reaches the screen unprocessed. `/recap` still produces one on demand.

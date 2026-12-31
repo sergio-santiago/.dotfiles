@@ -59,7 +59,7 @@ git clone -q "$G/remote.git" "$G/clone"
 # Runs the hook with only $G/free as a temporary folder, since the scratch is one
 hook() { # command [cwd]
   jq -n --arg c "$1" --arg d "${2:-$G/web}" '{tool_input: {command: $c, description: "d", timeout: 9}, cwd: $d}' |
-    PATH="$G/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 python3 -c '
+    PATH="$G/bin:$PATH" XDG_CACHE_HOME="$G/cache" PYTHONDONTWRITEBYTECODE=1 python3 -c '
 import importlib.util, os, sys
 sys.path.insert(0, sys.argv[1])
 spec = importlib.util.spec_from_file_location("guard", sys.argv[1] + "/bash-guard.py")
@@ -192,6 +192,29 @@ has $'\n   ▏ Why this?\n\n   Done\n\n   PR #12 · web' 'gh api repos/o/web/pul
 thread="gh api graphql -f query='mutation(\$t:ID!,\$b:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:\$t,body:\$b}){clientMutationId} resolveReviewThread(input:{threadId:\$t}){clientMutationId}}' -f t=PRRT_x -f b=Done"
 has $'\n   ▏ Why this?\n\n   Done\n\n   ✅  Y cierra el hilo\n\n   PR #12 · web  ·  feat: reports' "$thread"
 has $'\n   Según Claude: d\n\n   DELETE repos/o/web/git/refs/heads/x' 'gh api -X DELETE repos/o/web/git/refs/heads/x'
+
+# ── The words for the ear ───────────────────────────────────────────────────
+aloud() { hook "$1" >/dev/null; cat "$G/cache/speak/permission/session"; }
+it "a commit is said with its reach, the action and what Claude says it is for"
+assert_eq "Permiso local: guardar un commit. d." "$(aloud 'git commit -m x')"
+it "a merge is said as critical, in plain words and without the marks of the card"
+merge="$(aloud 'gh pr merge 12')"
+assert_contains "$merge" "Permiso crítico: mergear una PR."
+assert_eq "" "$(grep -E '[·🚨✅👀]|#|web' <<<"$merge" || true)"
+it "a comment reaches GitHub, and its text is not read out"
+assert_eq "Permiso remoto: comentar en una PR. d." "$(aloud 'gh pr comment 12 -b "Some long text"')"
+it "a PR is said with the sentence of its summary that tells what is new"
+printf '> [!TIP]\n> El aviso solo traía un enlace. Ahora trae también el comentario.\n>\n> Lo nota el equipo.\n' >"$G/es.md"
+assert_eq "Permiso remoto: abrir una PR. Ahora trae también el comentario." "$(aloud "gh pr create -t 'feat: x' --body-file $G/es.md")"
+
+ear() { (cd "$HOOKS" && PYTHONDONTWRITEBYTECODE=1 python3 -c 'import sys, guard_cards as g; print(g.for_the_ear(sys.argv[1]))' "$1"); }
+it "codes, numbers and branches are left out"
+assert_eq "Sube el arreglo de las facturas." "$(ear 'Sube el arreglo de las facturas de DEV-1234 (PR #567).')"
+assert_eq "Despliega el buscador" "$(ear 'Despliega el buscador, con las PR 8914 y 9077')"
+it "a text in English is not read by a Spanish voice"
+assert_eq "" "$(ear 'Push the panel branch to GitHub')"
+it "«hasta ahora» tells how it was, and not what is new"
+assert_eq "El equipo recibe un aviso." "$(ear 'El equipo recibe un aviso. Hasta ahora había que entrar en la web.')"
 
 # An emoji that ends in U+FE0F is one column in some terminals, and would move the
 # line. Every card has to fit in its width, whatever the title or the text.

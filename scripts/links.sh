@@ -32,6 +32,8 @@ LINKS=(
   "claude/hooks|$HOME/.claude/hooks"
   "claude/rules|$HOME/.claude/rules"
   "claude/skills/speak|$HOME/.claude/skills/speak"
+  "claude/skills/shh|$HOME/.claude/skills/shh"
+  "claude/keybindings.json|$HOME/.claude/keybindings.json"
   "scripts/bin/brew-maintenance|$HOME/.local/bin/brew-maintenance"
   "scripts/bin/slack-clip|$HOME/.local/bin/slack-clip"
   "scripts/bin/speak|$HOME/.local/bin/speak"

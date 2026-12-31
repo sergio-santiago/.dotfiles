@@ -31,7 +31,7 @@ import shlex
 import signal
 import sys
 
-from guard_cards import GH, GIT_LOCAL, card, git, plain_card, read_file
+from guard_cards import GH, GIT_LOCAL, card, git, leave_words, plain_card, read_file
 
 # Options followed by a value, and those that are a plain switch in one command only
 VALUED = set("""-R --repo -b --body -F --body-file -t --title -B --base -H --head -a --assignee -r --reviewer
@@ -212,11 +212,12 @@ def main():
         try:
             signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError()))
             signal.alarm(SECONDS)
-            reach, shown = card(found)
+            reach, shown, words = card(found)
         except Exception as e:
             signal.alarm(0)
-            reach, shown = plain_card(found, type(e).__name__)
+            reach, shown, words = plain_card(found, type(e).__name__)
         signal.alarm(0)
+        leave_words(event, words)
         answer("ask", reach, updatedInput={**sent, "description": shown})
 
 

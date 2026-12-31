@@ -49,11 +49,11 @@
 #
 # Output:
 #   5-line table with ANSI colors:
-#     ╭──────────────────────┬──────────────────────────╮
-#     │  folder             │ 󰧑 Model ┊ size ┊ 󰪣 level │
-#     │ 󰘬 branch ⇡N ⇣N $N    │ ctx% context-bar 󰖙 zone  │
-#     │ +N !N ?N (N+ 󰓢 -N)   │ use% usage-bar 󱎫 reset   │
-#     ╰──────────────────────┴──────────────────────────╯
+#     ╭──────────────────────┬───────────────────────────────╮
+#     │  folder             │ 󰧑 Model · 󰗋  ┊ size · 󰪣 level │
+#     │ 󰘬 branch ⇡N ⇣N $N    │ ctx% context-bar 󰖙 zone       │
+#     │ +N !N ?N (N+ 󰓢 -N)   │ use% usage-bar 󱎫 reset        │
+#     ╰──────────────────────┴───────────────────────────────╯
 #
 # Voice, after the model name: 󰗋 in pink when this session says its replies out loud,
 # 󰻔 in grey when it does not. It reads the files of `speak claude on` and

@@ -71,6 +71,10 @@ done <<<"$COMMANDS"
 it "every hook and status line command is a tracked, executable file that links.sh links"
 assert_eq "" "${UNRESOLVED% }"
 
+it "every setting is explained in docs/CLAUDE-CODE.md"
+assert_eq "" "$(jq -r 'keys[] | select(. != "env" and . != "hooks" and . != "statusLine")' "$SETTINGS" |
+  while IFS= read -r key; do grep -qF -- "$key" "$DOTFILES/docs/CLAUDE-CODE.md" || printf '%s ' "$key"; done)"
+
 it "the Bash guard hook runs on Bash calls"
 assert_eq "~/.claude/hooks/bash-guard.py" \
   "$(jq -r '.hooks.PreToolUse[]? | select(.matcher == "Bash") | .hooks[].command' "$SETTINGS")"

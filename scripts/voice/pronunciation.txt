@@ -10,4 +10,5 @@ CI = ce i
 CLI = ce ele i
 UUID = u u i de
 YAML = yámel
+dotfiles = dot fails
 uv = u uve

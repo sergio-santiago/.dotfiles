@@ -29,7 +29,7 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 git clone https://github.com/sergio-santiago/.dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
 make link-dry        # read the plan first
-make install         # Brewfile (trusting its one tap formula) + every symlink
+make install         # Brewfile (trusting its two items from other taps) + every symlink
 make default-shell   # fish as the login shell
 
 # SSH works from here on, so switch the remote to it
@@ -189,6 +189,9 @@ make voice-setup
 
 It downloads Whisper and the voice, and prints three links for Phonon, which needs a free Hugging Face
 account with its terms accepted. Download those files and run it again. See [VOICE.md](VOICE.md#the-models).
+
+`speak claude on` makes the new Claude Code sessions talk. Dictation needs the microphone allowed for iTerm
+in **Settings → Privacy & Security → Microphone**, and macOS asks the first time. The voice needs nothing.
 
 ## 9. Projects with their own dependencies
 

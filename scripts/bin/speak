@@ -22,13 +22,15 @@
 #   speak notes.md                    say a file
 #   echo text | speak                 say what comes in
 #   speak stop                        be quiet now, whoever is talking or waiting
+#   speak skip                        only the one talking, and the next one follows.
+#                                     With nobody talking, forget the ones waiting
 #   speak claude on | off             whether the Claude Code sessions opened from now
 #                                     on say their replies out loud
 #   speak claude on | off --all       that, and the ones already open too
 #   speak claude                      which of the two it is
 #
 #   /speak on | off, inside Claude Code, changes only that session. See
-#   docs/CLAUDE-CODE.md, Spoken replies.
+#   docs/VOICE.md, Claude Code out loud.
 #
 #   speak notes.md -o talk.mp3        one audio file (.mp3 or .wav)
 #   speak notes.md -o audio/          one MP3 per section, and index.json
@@ -38,13 +40,29 @@
 #   --voice NAME     another voice from Phonon's catalogue (Marcos, Candela...)
 #   --show           print what would be read, and say nothing
 #
-#   --wait           wait for its turn and for the microphone to be free, and be
-#                    quiet as soon as one opens. What the Claude Code hook uses
-#   --tag NAME       a name, so that `speak stop --tag NAME` stops only that one
+#   --wait           what the Claude Code hook uses: see Turns below
+#   --urgent         with --wait, go before the ones that are not
+#   --topic WORDS    with --wait, who is talking and about what: see Turns below
+#   --tag NAME       who is talking, so that `speak stop --tag NAME` stops only that one
 #
-#   Only one voice at a time: a new one stops the one that was talking, unless it
-#   was told to wait. Whether a microphone is open is asked to macOS. Nothing is
-#   recorded and no permission is needed.
+# Turns:
+#   There is one pair of ears, so only one voice at a time. A text said by hand starts
+#   at once, in place of the one talking. One with --wait starts when all of this holds:
+#     - nobody is talking, and the last one ended 1 second ago
+#     - it is the first in line: urgent ones, then by order of arrival
+#     - no program has a microphone open, and no key was pressed for 3 seconds
+#     - after a dictation, its message was sent, or 10 seconds went by
+#   A microphone that opens halfway cuts it, and it is said again later, unless most of
+#   it was heard or it was cut 3 times. After 3 minutes of waiting it is forgotten. A newer text with the same
+#   tag replaces the one that was waiting.
+#
+#   The --topic goes first, with a pause of 1 second after it, when the last voice heard
+#   had another tag or topic, when nobody has talked for 10 minutes, and when a text is
+#   said again. In a conversation with one session it would only get in the way.
+#
+#   macOS answers whether a microphone is open and how long ago a key was pressed, not
+#   which one. Nothing is recorded and no permission is needed.
+#
 #   index.json lists each file with its title, seconds and text, for a page that
 #   plays them.
 #
@@ -53,6 +71,8 @@
 #   SPEAK_PLAYER     command that plays a WAV (default: afplay)
 #   SPEAK_STATE      where on and off are kept (default: ~/.config/speak)
 #   SPEAK_MIC_FILE   a file that counts as an open microphone while it exists
+#   SPEAK_KEYS_FILE  a file whose date counts as the last key pressed
+#   SPEAK_PACE       multiplies every wait in Turns (default: 1)
 ################################################################################
 """
 import argparse
@@ -78,8 +98,10 @@ PRONUNCIATION = (
     os.path.expanduser("~/.config/speak/pronunciation.txt"),
 )
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "speak")
-RUNNING = os.path.join(CACHE, "running")  # one file per speak process, holding its tag
-TURN = os.path.join(CACHE, "turn.lock")
+RUNNING = os.path.join(CACHE, "running")  # one file per speak process: see Ticket
+TURN = os.path.join(CACHE, "turn.lock")  # held by the one talking
+LAST_HEARD = os.path.join(CACHE, "last-heard")  # its tag and topic, dated when it ended
+LAST_PROMPT = os.path.join(CACHE, "last-prompt")  # dated by the hook on every message sent
 
 # Whether Claude Code replies are heard: a file that exists when new sessions open
 # talking, and one per tab with its session's own on or off, which starts as a copy of
@@ -89,8 +111,20 @@ STATE = os.environ.get("SPEAK_STATE") or os.path.expanduser("~/.config/speak")
 REPLIES_ON = os.path.join(STATE, "replies-on")
 TABS = os.path.join(STATE, "tabs")
 
-# A summary nobody could hear in this time is old news.
-WAIT_MAX = 180
+# What ps says of a speak: Python with this script, and not a shell whose text names it.
+OURSELVES = re.compile(r"\S*python\S*\s+(?:-\S+\s+)*\S*/speak(?:\s|$)", re.IGNORECASE)
+
+# Seconds. How long each thing in Turns takes, as the header tells it.
+PACE = float(os.environ.get("SPEAK_PACE") or 1)
+WAIT_MAX = 180 * PACE
+GAP = 1.0 * PACE
+KEYS_QUIET = 3.0 * PACE
+DICTATION_REST = 10.0 * PACE
+HEARD_ENOUGH = 2 / 3  # of the whole text: past it, a cut one is not said again
+CUTS_MAX = 3
+TICKET_MAX = CUTS_MAX * WAIT_MAX + 300
+INTRODUCE_AFTER = 600.0 * PACE
+TOPIC_PAUSE = 1.0  # part of the audio, so SPEAK_PACE does not change it
 
 # The model loses its way in long texts, so it gets a few sentences at a time.
 PART_MAX = 280
@@ -326,100 +360,237 @@ class Microphone:
         return False
 
 
-# ── Out loud ────────────────────────────────────────────────────────────────
-def running(tag: str = "") -> "list[int]":
-    """The other speak processes. The name is checked, since a pid is reused."""
+class Keyboard:
+    """Asks macOS how long ago a key was pressed. It does not say which one."""
+
+    KEY_DOWN, SESSION = 10, 0
+
+    def __init__(self) -> None:
+        self.fake = os.environ.get("SPEAK_KEYS_FILE")
+        self.since = None
+        try:
+            self.since = ctypes.CDLL(
+                "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
+            ).CGEventSourceSecondsSinceLastEventType
+            self.since.restype = ctypes.c_double
+            self.since.argtypes = [ctypes.c_int32, ctypes.c_uint32]
+        except (OSError, AttributeError):
+            pass
+
+    def quiet_for(self) -> float:
+        if self.fake:
+            return time.time() - dated(self.fake)
+        return self.since(self.SESSION, self.KEY_DOWN) if self.since else float("inf")
+
+
+def dated(path: str) -> float:
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0.0
+
+
+# ── The line of voices ──────────────────────────────────────────────────────
+class Ticket:
+    """This process in the line, as a file the others can read and order by."""
+
+    def __init__(self, tag: str, urgent: bool, talking: bool) -> None:
+        self.path = os.path.join(RUNNING, str(os.getpid()))
+        self.data = {"tag": tag, "urgent": urgent, "talking": talking, "since": time.time()}
+        os.makedirs(RUNNING, exist_ok=True)
+        self.write()
+
+    def write(self) -> None:
+        with open(self.path + ".new", "w", encoding="utf-8") as handle:
+            json.dump(self.data, handle)
+        os.replace(self.path + ".new", self.path)
+
+    def set(self, **changes) -> None:
+        self.data.update(changes)
+        self.write()
+
+    def is_first(self) -> bool:
+        mine = (not self.data["urgent"], self.data["since"], os.getpid())
+        return all(
+            mine < (not other["urgent"], other["since"], pid)
+            for pid, other in line() if not other["talking"] and pid != os.getpid()
+        )
+
+    def close(self) -> None:
+        try:
+            os.remove(self.path)
+        except OSError:
+            pass
+
+
+def line() -> "list[tuple]":
+    """(pid, ticket) of every speak in the line. Cheap, since the ones waiting ask often."""
     found = []
     for name in os.listdir(RUNNING) if os.path.isdir(RUNNING) else []:
         path = os.path.join(RUNNING, name)
-        command = subprocess.run(
-            ["ps", "-o", "command=", "-p", name], capture_output=True, text=True
-        ).stdout
-        try:
-            if not re.search(r"(?:^|/)speak(?:\s|$)", command):
-                os.remove(path)  # left behind by one that was killed outright
-                continue
-            with open(path, encoding="utf-8") as handle:
-                mine = not tag or handle.read() == tag
-        except OSError:
+        if not name.isdigit():
             continue
-        if mine and int(name) != os.getpid():
-            found.append(int(name))
+        try:
+            os.kill(int(name), 0)
+            with open(path, encoding="utf-8") as handle:
+                ticket = json.load(handle)
+            if not ticket["talking"] and time.time() - ticket["since"] > TICKET_MAX:
+                raise ProcessLookupError  # nobody waits this long: another program has its number
+            found.append((int(name), ticket))
+        except ProcessLookupError:
+            try:
+                os.remove(path)  # left behind by one that was killed outright
+            except OSError:
+                pass
+        except (OSError, ValueError):
+            pass
     return found
 
 
-def stop(tag: str = "") -> bool:
-    pids = running(tag)
-    for pid in pids:
+def stop(tag: str = "", talking: "bool | None" = None) -> bool:
+    """End the ones that match. The name is checked first, since a pid is reused."""
+    ended = False
+    for pid, ticket in line():
+        if pid == os.getpid() or (tag and ticket["tag"] != tag):
+            continue
+        if talking is not None and ticket["talking"] != talking:
+            continue
+        command = subprocess.run(
+            ["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True
+        ).stdout
+        if not OURSELVES.match(command):
+            try:
+                os.remove(os.path.join(RUNNING, str(pid)))
+            except OSError:
+                pass  # it ended by itself just now
+            continue
         try:
             os.kill(pid, signal.SIGTERM)
+            ended = True
         except ProcessLookupError:
             pass
-    return bool(pids)
+    return ended
 
 
-def take_turn(turn, microphone, patient: bool) -> None:
-    """Return once nobody else is talking and, when patient, no microphone is open."""
-    deadline = time.monotonic() + WAIT_MAX
-    locked = False
-    while True:
-        if not locked:
-            try:
-                fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                locked = True
-            except OSError:
-                pass
-        if locked and not (patient and microphone.is_open()):
-            return
-        if time.monotonic() > deadline:
-            sys.exit(0)
-        time.sleep(0.1)
+def skip() -> bool:
+    return stop(talking=True) or stop()
 
 
-def play(voice: str, texts: "list[list]", patient: bool, tag: str) -> None:
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    if not patient:
-        stop()
-    os.makedirs(RUNNING, exist_ok=True)
-    entry = os.path.join(RUNNING, str(os.getpid()))
-    scratch = tempfile.mkdtemp(prefix="speak-")
-    microphone = Microphone()
-    player = None
+# ── Out loud ────────────────────────────────────────────────────────────────
+def take_lock(turn) -> bool:
     try:
-        with open(entry, "w", encoding="utf-8") as handle:
-            handle.write(tag)
+        fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def wait_for_turn(ticket: Ticket, turn, microphone: Microphone, keyboard: Keyboard) -> bool:
+    """True with the turn taken, False when it waited too long. See Turns in the header."""
+    deadline = time.time() + WAIT_MAX
+    dictated = 0.0  # when the last dictation seen from here ended
+    while time.time() < deadline:
+        if microphone.is_open():
+            dictated = time.time()
+        elif (
+            ticket.is_first()
+            and keyboard.quiet_for() >= KEYS_QUIET
+            and time.time() - dated(LAST_HEARD) >= GAP
+            and (dated(LAST_PROMPT) > dictated or time.time() - dictated >= DICTATION_REST)
+            and take_lock(turn)
+        ):
+            ticket.set(talking=True)
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def sound(path: str, unless=None) -> float:
+    """Play a file, stopping as soon as `unless` says so. The seconds it had played when it
+    was cut, or endless when it was heard whole."""
+    started = time.monotonic()
+    player = subprocess.Popen([PLAYER, path])
+    try:
+        while player.poll() is None:
+            if unless and unless():
+                return time.monotonic() - started
+            time.sleep(0.03)
+        if player.returncode != 0:
+            sys.exit(f"speak: {PLAYER} could not play the audio")
+        return float("inf")
+    finally:
+        if player.poll() is None:
+            player.kill()
+            player.wait()
+
+
+def say_now(voice: str, texts: "list[list]", ticket: Ticket, turn, scratch: str) -> None:
+    """By hand: in place of the one talking, and each part as soon as it is ready."""
+    stop(talking=True)
+    while not take_lock(turn):
+        time.sleep(0.02)
+    items = [
+        {"path": os.path.join(scratch, f"{n:04d}.wav"), "parts": [part]}
+        for n, part in enumerate(texts)
+    ]
+    for done in synthesise(voice, items):
+        sound(done["path"])
+        os.remove(done["path"])
+
+
+def say_in_turn(voice, texts, ticket: Ticket, turn, scratch: str, topic: str) -> None:
+    """In the line: made first, so it starts at once when its turn comes, or comes again."""
+    stop(ticket.data["tag"], talking=False)
+    items = [{"path": os.path.join(scratch, "text.wav"), "parts": texts}]
+    if topic:
+        named = [[as_it_sounds(topic, pronunciations(PRONUNCIATION)), TOPIC_PAUSE], *texts]
+        items.append({"path": os.path.join(scratch, "named.wav"), "parts": named})
+    made = list(synthesise(voice, items))
+    length, myself = made[0]["seconds"], ticket.data["tag"] + "\n" + topic
+    microphone, keyboard = Microphone(), Keyboard()
+    for cuts in range(CUTS_MAX):
+        if not wait_for_turn(ticket, turn, microphone, keyboard):
+            return
+        try:
+            with open(LAST_HEARD, encoding="utf-8") as handle:
+                known = handle.read() == myself and time.time() - dated(LAST_HEARD) < INTRODUCE_AFTER
+        except OSError:
+            known = False
+        chosen = made[1] if topic and (cuts or not known) else made[0]
+        heard = sound(chosen["path"], unless=microphone.is_open)
+        with open(LAST_HEARD, "w", encoding="utf-8") as handle:
+            handle.write(myself)
+        if heard - (chosen["seconds"] - length) >= length * HEARD_ENOUGH:
+            return
+        ticket.set(talking=False)
+        fcntl.flock(turn, fcntl.LOCK_UN)
+
+
+def play(voice: str, texts: "list[list]", args) -> None:
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    scratch = tempfile.mkdtemp(prefix="speak-")
+    ticket = Ticket(args.tag, args.urgent, talking=not args.wait)
+    try:
         with open(TURN, "w", encoding="utf-8") as turn:
-            take_turn(turn, microphone, patient)
-            items = [
-                {"path": os.path.join(scratch, f"{n:04d}.wav"), "parts": [part]}
-                for n, part in enumerate(texts)
-            ]
-            for done in synthesise(voice, items):
-                player = subprocess.Popen([PLAYER, done["path"]])
-                while player.poll() is None:
-                    if patient and microphone.is_open():
-                        return
-                    time.sleep(0.05)
-                if player.returncode != 0:
-                    sys.exit(f"speak: {PLAYER} could not play the audio")
-                os.remove(done["path"])
+            if args.wait:
+                say_in_turn(voice, texts, ticket, turn, scratch, closed(args.topic))
+            else:
+                say_now(voice, texts, ticket, turn, scratch)
     except KeyboardInterrupt:
         sys.exit(130)
     finally:
-        if player and player.poll() is None:
-            player.kill()
+        if ticket.data["talking"]:  # so the next one leaves its gap after a skip too
+            os.utime(LAST_HEARD) if os.path.exists(LAST_HEARD) else None
+        ticket.close()
         shutil.rmtree(scratch, ignore_errors=True)
-        try:
-            os.remove(entry)
-        except OSError:
-            pass
 
 
-def play_in_background(voice: str, text: str, patient: bool, tag: str) -> None:
+def play_in_background(text: str, args) -> None:
     engine_python()  # said here, since the detached copy has nowhere to say it
     child = subprocess.Popen(
-        [sys.executable, os.path.realpath(__file__), "--voice", voice, "--tag", tag]
-        + (["--wait"] if patient else []) + ["-"],
+        [sys.executable, os.path.realpath(__file__), "--voice", args.voice, "--tag", args.tag]
+        + ["--topic", args.topic]
+        + (["--wait"] if args.wait else []) + (["--urgent"] if args.urgent else []) + ["-"],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         start_new_session=True, text=True,
     )
@@ -533,7 +704,7 @@ def input_text(words: "list[str]") -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="speak", description="Read a text out loud, or turn it into audio files.",
-        epilog="speak stop: be quiet now. speak claude on, speak claude off: whether new Claude Code sessions talk. Guide: ~/.dotfiles/docs/VOICE.md",
+        epilog="speak stop: be quiet now. speak skip: only the one talking. speak claude on, speak claude off: whether new Claude Code sessions talk. Guide: ~/.dotfiles/docs/VOICE.md",
     )
     parser.add_argument("text", nargs="*", help="a text, a file, or - for what comes in")
     parser.add_argument("-o", "--output", help="an .mp3 or .wav file, or a folder")
@@ -543,6 +714,8 @@ def main() -> None:
     parser.add_argument("--background", action="store_true", help="return at once")
     parser.add_argument("--wait", action="store_true",
                         help="wait for its turn, and never talk over an open microphone")
+    parser.add_argument("--urgent", action="store_true", help="with --wait, go first")
+    parser.add_argument("--topic", default="", help="with --wait, said first when it is not the last one heard")
     parser.add_argument("--all", action="store_true", help="with claude on or off, the open sessions too")
     parser.add_argument("--tag", default="", help="a name to stop it by")
     parser.add_argument("--show", action="store_true", help="print what would be read")
@@ -550,6 +723,10 @@ def main() -> None:
 
     if args.text == ["stop"]:
         if not stop(args.tag) and not args.tag:
+            print("speak: nothing was playing")
+        return
+    if args.text == ["skip"]:
+        if not skip():
             print("speak: nothing was playing")
         return
     if args.text == ["claude"]:
@@ -574,9 +751,9 @@ def main() -> None:
         wanted = [{"title": found[0]["title"], "texts": spoken}] if single else tracks(found, args.by)
         write_files(args.voice, wanted, args.output, rules)
     elif args.background:
-        play_in_background(args.voice, text, args.wait, args.tag)
+        play_in_background(text, args)
     else:
-        play(args.voice, timed(spoken, rules), args.wait, args.tag)
+        play(args.voice, timed(spoken, rules), args)
 
 
 if __name__ == "__main__":

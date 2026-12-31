@@ -15,6 +15,9 @@
 #     🔶 REMOTO    it reaches GitHub: a branch, a PR, a comment
 #     🛑 CRÍTICO   main, production or hard to undo
 #
+#   Each card also has its words for the ear, which speak-replies.py says when the voice
+#   is on: how far it reaches, what it does, what for, and the worst of its alerts.
+#
 #   Only the text is ever cut, and the card says so. Claude Code shows it all with
 #   no colour and no bold, so the look comes from the space, the line and the
 #   emoji. An emoji has to be two columns wide in every terminal, which leaves out
@@ -366,7 +369,7 @@ def pr_card(act, card, repo, number, text, where):
     name, opts, folder = act["name"], act["opts"], act["folder"]
     reading, route_to = pull(number, repo, folder), way(repo, folder)
     pr, (main, production) = json.loads(finish(reading) or "{}"), route_to()
-    card["stops"] = ["local", "PR", main, *production]
+    card.update(stops=["local", "PR", main, *production], about=summary(pr.get("body") or ""))
     here = f"PR #{pr.get('number') or number or '?'} · {where}"
     alerts = [] if pr else ["👀  No he podido leer la PR en GitHub"]
     about_pr = (summary(pr["body"]) or pr["title"]) if pr else said(act)
@@ -554,7 +557,7 @@ def push_card(act):
         return dict(card, title=f"PUSH A {targets[0].upper()}" if targets[0] in ("main", "master", main) and len(targets) == 1 else "PUSH", side=f"{count(total, 'commit', 'commits')} · {where}")
     pr = json.loads(finish(pull(targets[0], "", folder)) or "{}") if len(targets) == 1 and slug(folder) else {}
     open_pr = pr.get("state") == "OPEN"
-    return dict(card, level=REMOTE, title="PUSH FORZADO A TU RAMA" if force else "PUSH A TU RAMA" if len(targets) == 1 else "PUSH A VARIAS RAMAS",
+    return dict(card, about=summary(pr.get("body") or ""), level=REMOTE, title="PUSH FORZADO A TU RAMA" if force else "PUSH A TU RAMA" if len(targets) == 1 else "PUSH A VARIAS RAMAS",
                 foot=[f"PR #{pr['number']}" if open_pr else "sin PR abierta" if len(targets) == 1 else "", where,
                       targets[0] if len(targets) == 1 else count(total, "commit", "commits")])
 
@@ -606,14 +609,78 @@ def local_card(act):
 
 # ── The card ────────────────────────────────────────────────────────────────
 
+SAID = {LOCAL: "Permiso local", REMOTE: "Permiso remoto", CRITICAL: "Permiso crítico"}
+# What each action is called out loud. The rest say their title.
+SPOKEN = {"commit": "guardar un commit", "pr create": "abrir una PR", "pr edit": "cambiar una PR", "pr merge": "mergear una PR",
+          "stack merge": "mergear varias PR", "pr close": "cerrar una PR", "pr ready": "pasar una PR a revisión",
+          "pr comment": "comentar en una PR", "issue create": "abrir una issue", "release create": "publicar una versión",
+          "DEPLOY": "desplegar", "PUSH A TU RAMA": "subir cambios a tu rama", "ELIMINAR RAMA": "borrar una rama de GitHub",
+          "PUSH A VARIAS RAMAS": "subir cambios a varias ramas", "PUSH FORZADO A TU RAMA": "reescribir tu rama en GitHub"}
+NUMBERED = r"(?:\b(?:PRs?|issues?|tareas?)\s*#?|#)\d+(?:(?:\s*,|\s+y)\s*#?\d+)*|\b[A-Z]{2,}-\d+\b"
+CODES = re.compile(rf"\([^()]*(?:{NUMBERED})[^()]*\)|(?:,?\s*\b(?:con|solo|en|de)\s+)?(?:\b(?:la|las|el|los)\s+)?(?:{NUMBERED})"
+                   r"|\b\w+/[\w./-]*\d[\w./-]*|\b(?=[a-f]*\d)[0-9a-f]{7,40}\b|^\w+(?:\([^)]*\))?!?:\s", re.I)
+# The sentence of a summary that tells what is new, and a description that only names the command
+NEW = re.compile(r"(?<!hasta )\b(ahora|a partir de|con est[ea]|ya (?:no|se|sale|lleva|trae|avisa))\b", re.I)
+HOLLOW = re.compile(r"\b(PR|rama|commit|master|main|squash|push|merge|stack|cuerpo|descripción)\b", re.I)
+ENGLISH = set("the to and of for with on from that this it its by into as at an is are".split())
+SPANISH = set("el la los las de del que para con en una un por y al se lo su sus es son".split())
+
+
+def for_the_ear(text, most=190):
+    """One idea, with no codes, numbers or branches. Nothing when it is in English, which a
+    Spanish voice cannot read."""
+    text = " ".join(CODES.sub(" ", text).split())
+    words = re.findall(r"[a-záéíóúñ]+", text.lower())
+    if sum(w in ENGLISH for w in words) > sum(w in SPANISH for w in words):
+        return ""
+    text = re.sub(r"\(\s*\)|\s+(?=[,.;:])", "", text).strip(" -·:,")
+    sentences = re.split(r"(?<=[.!?])\s", text)
+    chosen = next((s for s in sentences if NEW.search(s)), sentences[0])
+    return textwrap.shorten(chosen, most, placeholder="…")
+
+
+def aloud(act, found, about=""):
+    """The card for the ear: how far it reaches, what it does, and what changes with it. That
+    comes from what Claude wrote for it, unless it only names the command and there is a PR
+    with a summary that says more (`about`)."""
+    name, title = act["name"], found["title"]
+    to_main = name == "push" and found["level"] == CRITICAL and title.startswith("PUSH")
+    what = "subir cambios a la rama principal" if to_main else "responder a un comentario" if title.startswith("RESPONDER A ") else SPOKEN.get(title) or SPOKEN.get(name) or \
+        re.sub(r"\b(pr|ci)\b", lambda m: m.group().upper(), title.lower())
+    text = found.get("text") or ""
+    if name in ("pr create", "pr edit"):
+        about = summary(text_of(act)) or about
+    said_so, about = for_the_ear(act.get("said") or ""), for_the_ear(about)
+    hollow = HOLLOW.search(said_so) or len(said_so.split()) < 4
+    goals = [about if about and hollow else said_so or about]
+    if title == "DEPLOY" and text.startswith("Entra"):
+        goals = [text.split("\n")[0]]
+    bad = [a.partition("  ")[2] for a in found.get("alerts") or () if a[0] in "🚨❌💥"]
+    return " ".join(p.rstrip(". ") + "." for p in [f"{SAID[found['level']]}: {what}", *goals, *bad[:1]] if p.strip())
+
+
+def leave_words(event, words):
+    """What to say about this card, for speak-replies.py to read when the question shows up."""
+    folder = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "speak", "permission")
+    session = re.sub(r"[^\w-]", "", str(event.get("session_id") or "session"))
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, session), "w", encoding="utf-8") as handle:
+            handle.write(words)
+    except OSError:
+        pass  # a silent card is still a card
+
+
 def card(act):
-    """(how far it reaches, the text to show)"""
+    """(how far it reaches, the text to show, the words to say)"""
     build = {"api": api_card, "push": push_card}.get(act["name"]) or (local_card if act["name"] in GIT_LOCAL else gh_card)
     found = build(act)
-    return REACH[found["level"]], draw(**found)
+    about = found.pop("about", "")
+    return REACH[found["level"]], draw(**found), aloud(act, found, about)
 
 
 def plain_card(act, error):
     """When the details could not be read, the question still has to look serious."""
     return REACH[CRITICAL], draw(CRITICAL, "🚨", act["name"].upper(), ["local", "GitHub"], 1, said(act),
-                                 [f"🚨  No he podido leer los detalles ({error})", "👀  Mira bien el comando antes de decir que sí"])
+                                 [f"🚨  No he podido leer los detalles ({error})", "👀  Mira bien el comando antes de decir que sí"]), \
+        f"Permiso crítico: {SPOKEN.get(act['name'], 'una acción importante')}. No he podido leer los detalles, míralo bien."
