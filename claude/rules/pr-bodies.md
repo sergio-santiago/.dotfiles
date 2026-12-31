@@ -14,6 +14,8 @@ task (a bug needs its cause and its fix, a one-line change does not need three d
   who can lift it and a checkbox (`- [ ]`) for each thing it waits for. The steps go in their own
   section, right after it. Tick each one when it is done, and delete the box when all are. It only
   warns, GitHub still lets anyone merge. No draft, label or CI change for this
+- **Checkboxes only for what is done before the merge.** Nobody goes back to a merged PR to tick one.
+  What comes after, like checking it in production, goes in the task
 - **An emoji on every section heading**, a different one each time within the same PR
 - **Show before telling.** The real output, a before and after (`diff` block), a diagram or a
   table, whichever explains that part best. Short paragraphs around them, never a wall of text
