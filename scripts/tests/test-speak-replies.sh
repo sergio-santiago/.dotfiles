@@ -23,8 +23,8 @@ hook() { # session event json-fields [env...]
   local session="$1" event="$2" fields="$3"; shift 3
   : >"$RP/log"
   HOUT="$(jq -nc --arg s "$session" --arg e "$event" "{session_id: \$s, hook_event_name: \$e} + $fields" |
-    env HOME="$RP/home" XDG_CACHE_HOME="$RP/cache" SPEAK_COMMAND="$RP/speak" SPEAK_REPLIES_FLAG="$RP/on" RP_LOG="$RP/log" \
-      CLAUDE_CODE_ENTRYPOINT=cli CLAUDE_PROJECT_DIR="/x/.my-project" "$@" python3 -B "$REPLIES" 2>&1)"
+    env HOME="$RP/home" XDG_CACHE_HOME="$RP/cache" SPEAK_COMMAND="$RP/speak" SPEAK_STATE="$RP/state" RP_LOG="$RP/log" \
+      CLAUDE_CODE_ENTRYPOINT=cli TERM_SESSION_ID="" CLAUDE_PROJECT_DIR="/x/.my-project" "$@" python3 -B "$REPLIES" 2>&1)"
   HRC=$?
   HLOG="$(cat "$RP/log")"
 }
@@ -38,12 +38,24 @@ hook s1 Stop "$(reply "$SPOKEN")"
 it "and reads nothing"
 assert_eq "" "$HLOG"
 
-: >"$RP/on"
+mkdir -p "$RP/state"; : >"$RP/state/replies-on"
 hook s1 UserPromptSubmit '{}'
 it "on, it asks Claude for the spoken line"
-assert_contains "$HOUT" "starts with 🔊"
+assert_contains "$HOUT" 'starts with "> 🔊 "'
 it "and silences the session that gets the prompt, by its name"
 assert_eq "stop s1" "$HLOG"
+
+hook s1 UserPromptSubmit '{}'
+it "the second time it only reminds"
+assert_contains "$HOUT" "still on"
+mv "$RP/state/replies-on" "$RP/state/x"
+hook s1 UserPromptSubmit '{}'
+it "turned off halfway, it says so, or Claude would go on writing the line"
+assert_contains "$HOUT" "off now"
+hook s1 UserPromptSubmit '{}'
+it "and only once"
+assert_eq "" "$HOUT"
+mv "$RP/state/x" "$RP/state/replies-on"
 
 hook s1 Stop "$(reply "$SPOKEN")"
 it "only the last paragraph is read, in one line and without its mark"
@@ -82,9 +94,63 @@ hook s2 Stop "$(reply "$SPOKEN")" SPEAK_COMMAND=/nonexistent
 it "without speak it still ends well and says nothing on screen"
 assert_eq "0" "$HRC$HOUT"
 it "and so it does with an input that is not JSON"
-assert_eq "0" "$(printf 'null' | env HOME="$RP/home" SPEAK_REPLIES_FLAG="$RP/on" CLAUDE_CODE_ENTRYPOINT=cli python3 -B "$REPLIES" 2>&1; echo $?)"
+assert_eq "0" "$(printf 'null' | env HOME="$RP/home" SPEAK_STATE="$RP/state" CLAUDE_CODE_ENTRYPOINT=cli python3 -B "$REPLIES" 2>&1; echo $?)"
 
-it "settings.json runs it on the three events it handles"
-assert_eq "PreToolUse:AskUserQuestion Stop: UserPromptSubmit:" "$(jq -r '.hooks | to_entries[] | .key as $e | .value[] |
+# ── One tab or the whole Mac ────────────────────────────────────────────────
+# The real speak writes the choice, and the hook and the status line have to read the
+# same thing in it: three readers of the same files, in two languages.
+mkdir -p "$RP/voice/venv/bin"; : >"$RP/voice/model.safetensors"; : >"$RP/voice/venv/bin/python"
+rm -rf "$RP/state"
+switch() { # tab claudecode args...
+  local tab="$1" inside="$2"; shift 2
+  env HOME="$RP/home" XDG_CACHE_HOME="$RP/cache" SPEAK_HOME="$RP/voice" SPEAK_STATE="$RP/state" \
+    TERM_SESSION_ID="w0t0p0:$tab" CLAUDECODE="$inside" python3 -B "$DOTFILES/scripts/bin/speak" "$@" >/dev/null 2>&1
+}
+seen() { # tab → what the hook does, then what the status line shows
+  local icon
+  rm -rf "$RP/cache/speak/asked"
+  hook s9 UserPromptSubmit '{}' TERM_SESSION_ID="w0t0p0:$1"
+  icon="$(env HOME="$RP/home" SPEAK_STATE="$RP/state" TERM_SESSION_ID="w0t0p0:$1" \
+    bash -c 'source "$1"; build_speaker_tag' _ "$DOTFILES/claude/statusline.sh" | sed $'s/\x1b\\[[0-9;]*m//g')"
+  case "$icon" in " 󰕾") icon=speaker ;; " 󰖁") icon=crossed ;; "") icon=none ;; esac
+  printf '%s %s' "$([[ -n "$HOUT" ]] && echo talks || echo silent)" "$icon"
+}
+
+it "with the voice in no use, a tab is silent and shows nothing"
+assert_eq "silent none" "$(seen AAA)"
+switch AAA "" on
+it "on from a terminal makes every tab talk"
+assert_eq "talks speaker, talks speaker" "$(seen AAA), $(seen BBB)"
+switch AAA 1 off
+it "off from inside Claude Code silences that tab, with the speaker crossed out"
+assert_eq "silent crossed" "$(seen AAA)"
+it "and no other"
+assert_eq "talks speaker" "$(seen BBB)"
+switch CCC "" off
+it "off from a terminal silences every tab and forgets what each one chose"
+assert_eq "silent none, silent none" "$(seen AAA), $(seen BBB)"
+switch BBB 1 on
+it "with the rest silent, one tab can talk"
+assert_eq "silent none, talks speaker" "$(seen AAA), $(seen BBB)"
+switch BBB 1 on --all
+it "--all from inside Claude Code is for every tab"
+assert_eq "talks speaker" "$(seen AAA)"
+
+slash() { # tab args → /speak as Claude Code hands it over
+  hook s9 UserPromptExpansion "{command_name: \"speak\", command_args: \"$2\"}" TERM_SESSION_ID="w0t0p0:$1" \
+    SPEAK_COMMAND="$DOTFILES/scripts/bin/speak" SPEAK_HOME="$RP/voice"
+  jq -r '"\(.decision): \(.reason)"' <<<"$HOUT"
+}
+it "/speak off silences the tab and never reaches Claude"
+assert_eq "block: This tab is silent" "$(slash AAA off)"
+assert_eq "silent crossed, talks speaker" "$(seen AAA), $(seen BBB)"
+it "/speak alone changes what the tab does"
+assert_eq "block: This tab talks, from its next message on" "$(slash AAA "")"
+assert_eq "block: This tab is silent" "$(slash AAA "")"
+it "/speak with anything else explains itself instead of reading it"
+assert_contains "$(slash AAA "hola")" "block: Use /speak on"
+
+it "settings.json runs it on the four events it handles"
+assert_eq "PreToolUse:AskUserQuestion Stop: UserPromptExpansion:speak UserPromptSubmit:" "$(jq -r '.hooks | to_entries[] | .key as $e | .value[] |
   select(any(.hooks[]; .command == "~/.claude/hooks/speak-replies.py")) | "\($e):\(.matcher // "")"' \
   "$DOTFILES/claude/settings.json" | sort | tr '\n' ' ' | sed 's/ $//')"

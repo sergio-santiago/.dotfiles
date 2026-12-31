@@ -45,6 +45,8 @@ The colour of the bar follows the zone, green to red, and red starts at `compact
 `autoCompactWindow` is set to 1M in `settings.json`, so compacting is a manual call and
 auto-compaction is only a safety net.
 
+A speaker follows the folder when the [spoken replies](#spoken-replies) are in use.
+
 The project icon comes from marker files in the repo root (framework, language, runtime or build tool,
 falling back to a folder icon). Frameworks and languages are also looked for one directory down, so a
 Symfony app in `app/` beats a root `tsconfig.json`.
@@ -129,19 +131,28 @@ change the shell or touch the private repo.
 ## Spoken replies
 
 Dictating a prompt is quick and reading the answer is not. With `speak on`, every session says out loud
-what it has done and what it needs, while the code and the tables stay on screen. `speak off` makes them
-all silent, and `speak stop` only cuts the one talking. Off by default on a new machine.
+what it has done and what it needs, while the code and the tables stay on screen. Off by default on a new
+machine.
+
+| Command | Where | Effect |
+|---------|-------|--------|
+| `speak on`, `speak off` | a terminal | every tab, forgetting what each one had chosen |
+| `/speak on`, `/speak off` | inside Claude Code | only that tab. `/speak` alone changes it. The hook answers, so it costs no turn |
+| `speak stop` | anywhere | cuts what is being said, and nothing else changes |
+
+A tab keeps its choice after a `/clear` or a new `claude` in it. The status line shows it after the folder:
+󰕾 when the tab talks, 󰖁 when it was silenced, and nothing while the voice is not in use.
 
 What is heard is not the reply. `hooks/speak-replies.py` asks Claude to end each one with a short
-paragraph written for the ear, marked with 🔊, and reads that one. A question with options is read too,
+paragraph written for the ear, a quote marked with 🔊, and reads that one. A question with options is read too,
 since it waits for an answer in the middle of a turn.
 
 - **It never talks over an open microphone.** It stops the moment one opens, in any tab or app, and
   waits for it to close before starting. So it is quiet while you dictate and during a call. After three
   minutes of waiting, it gives up.
-- **Sessions take turns.** Two that finish together are heard one after the other, and each says its
+- **Tabs take turns.** Two that finish together are heard one after the other, and each says its
   project when it is not the one heard last.
-- **A new prompt silences its own session**, not the others.
+- **A new prompt silences its own tab**, not the others.
 - `claude -p` and subagents never talk.
 
 The voice and the command are in [VOICE.md](VOICE.md).

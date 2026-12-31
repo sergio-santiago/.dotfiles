@@ -33,7 +33,7 @@ downloaded the first time.
 `index.json` lists each file with its title, seconds and text, for a page that plays them in order and
 highlights what is being read.
 
-`speak on` and `speak off` decide whether Claude Code says its replies out loud: see
+`speak on` and `speak off` decide whether Claude Code says its replies out loud, in every tab or in one: see
 [Spoken replies](CLAUDE-CODE.md#spoken-replies).
 
 ### When a word sounds wrong

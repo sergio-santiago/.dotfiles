@@ -70,6 +70,18 @@
         ]
       }
     ],
+    "UserPromptExpansion": [
+      {
+        "matcher": "speak",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/speak-replies.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

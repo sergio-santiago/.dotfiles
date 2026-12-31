@@ -22,7 +22,11 @@
 #   speak notes.md                    say a file
 #   echo text | speak                 say what comes in
 #   speak stop                        be quiet now, whoever is talking or waiting
-#   speak on | off                    Claude Code replies out loud (docs/VOICE.md)
+#   speak on | off                    Claude Code replies out loud, in every tab
+#                                     (/speak in Claude Code: only that tab)
+#
+#   The plain one starts everybody over, so no tab keeps a choice of its own. --all
+#   does that from inside Claude Code too. See docs/CLAUDE-CODE.md, Spoken replies.
 #
 #   speak notes.md -o talk.mp3        one audio file (.mp3 or .wav)
 #   speak notes.md -o audio/          one MP3 per section, and index.json
@@ -45,6 +49,7 @@
 # Environment (overridable, used by scripts/tests):
 #   SPEAK_HOME       model directory (default: ~/.local/share/phonon)
 #   SPEAK_PLAYER     command that plays a WAV (default: afplay)
+#   SPEAK_STATE      where on and off are kept (default: ~/.config/speak)
 #   SPEAK_MIC_FILE   a file that counts as an open microphone while it exists
 ################################################################################
 """
@@ -73,7 +78,14 @@ PRONUNCIATION = (
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "speak")
 RUNNING = os.path.join(CACHE, "running")  # one file per speak process, holding its tag
 TURN = os.path.join(CACHE, "turn.lock")
-REPLIES_ON = os.path.expanduser("~/.config/speak/replies-on")
+
+# Whether Claude Code replies are heard: a file for the whole Mac, and one per tab that
+# chose for itself, holding on or off. claude/hooks/speak-replies.py and
+# claude/statusline.sh read the same files.
+STATE = os.environ.get("SPEAK_STATE") or os.path.expanduser("~/.config/speak")
+REPLIES_ON = os.path.join(STATE, "replies-on")
+TABS = os.path.join(STATE, "tabs")
+TAB_DAYS = 30  # a tab closed this long ago is not coming back
 
 # A summary nobody could hear in this time is old news.
 WAIT_MAX = 180
@@ -413,18 +425,40 @@ def play_in_background(voice: str, text: str, patient: bool, tag: str) -> None:
     child.stdin.close()
 
 
-def switch_replies(on: bool) -> None:
+def terminal_tab() -> str:
+    """The tab's own id, which a /clear or a new claude in the same tab keeps."""
+    return re.sub(r"[^\w-]", "", os.environ.get("TERM_SESSION_ID", "").split(":")[-1])
+
+
+def switch_replies(on: bool, everywhere: bool) -> None:
     if on:
         engine_python()
-        os.makedirs(os.path.dirname(REPLIES_ON), exist_ok=True)
+    os.makedirs(TABS, exist_ok=True)
+    if os.environ.get("CLAUDECODE") and not everywhere:
+        tab = terminal_tab()
+        if not tab:
+            sys.exit("speak: this terminal does not name its tabs. Use --all for every session")
+        for name in os.listdir(TABS):
+            path = os.path.join(TABS, name)
+            if time.time() - os.path.getmtime(path) > TAB_DAYS * 86400:
+                os.remove(path)
+        with open(os.path.join(TABS, tab), "w", encoding="utf-8") as handle:
+            handle.write("on" if on else "off")
+        if not on:
+            stop(tab)
+        print("This tab talks, from its next message on" if on else "This tab is silent")
+        return
+    for name in os.listdir(TABS):
+        os.remove(os.path.join(TABS, name))
+    if on:
         with open(REPLIES_ON, "w", encoding="utf-8"):
             pass
-        print("Claude Code replies are read out loud, from the next message on")
+        print("Every Claude Code tab talks, from its next message on")
         return
     if os.path.exists(REPLIES_ON):
         os.remove(REPLIES_ON)
     stop()
-    print("Claude Code replies are silent")
+    print("Every Claude Code tab is silent")
 
 
 # ── Into files ──────────────────────────────────────────────────────────────
@@ -508,6 +542,7 @@ def main() -> None:
     parser.add_argument("--background", action="store_true", help="return at once")
     parser.add_argument("--wait", action="store_true",
                         help="wait for its turn, and never talk over an open microphone")
+    parser.add_argument("--all", action="store_true", help="with on or off, every tab")
     parser.add_argument("--tag", default="", help="a name to stop it by")
     parser.add_argument("--show", action="store_true", help="print what would be read")
     args = parser.parse_args()
@@ -517,7 +552,7 @@ def main() -> None:
             print("speak: nothing was playing")
         return
     if args.text in (["on"], ["off"]):
-        switch_replies(args.text == ["on"])
+        switch_replies(args.text == ["on"], args.all)
         return
 
     text = input_text(args.text)

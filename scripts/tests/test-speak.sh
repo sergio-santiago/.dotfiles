@@ -39,7 +39,7 @@ FAKE
 chmod +x "$SP/voice/venv/bin/python" "$SP/bin/player" "$SP/bin/ffmpeg"
 
 speak_run() { # args..., stdin passes through
-  env HOME="$SP/home" XDG_CACHE_HOME="$SP/cache" PATH="$SP/bin:$PATH" SPEAK_HOME="$SP/voice" \
+  env HOME="$SP/home" XDG_CACHE_HOME="$SP/cache" PATH="$SP/bin:$PATH" SPEAK_HOME="$SP/voice" CLAUDECODE="" \
     SPEAK_PLAYER="$SP/bin/player" SPEAK_LOG="$SP/log" python3 -B "$SPEAK" "$@" 2>&1
 }
 show() { speak_run --show - <<<"$1"; }

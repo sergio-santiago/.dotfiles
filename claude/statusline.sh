@@ -4,7 +4,7 @@
 #
 # Description:
 #   Generates a responsive 2-column boxed statusline showing:
-#     Left column:  project icon + folder, git branch + commits to push or pull,
+#     Left column:  project icon + folder + speaker, git branch + commits to push or pull,
 #                   changed files + diff stats (+added / -deleted)
 #     Right column: AI model + context window + effort level,
 #                   context bar + zone tag, usage bar + reset time
@@ -50,10 +50,14 @@
 # Output:
 #   5-line table with ANSI colors:
 #     ╭──────────────────────┬──────────────────────────╮
-#     │  folder             │ 󰧑 Model ┊ size ┊ 󰪣 level │
+#     │  folder 󰕾           │ 󰧑 Model ┊ size ┊ 󰪣 level │
 #     │ 󰘬 branch ⇡N ⇣N $N    │ ctx% context-bar 󰖙 zone  │
 #     │ +N !N ?N (N+ 󰓢 -N)   │ use% usage-bar 󱎫 reset   │
 #     ╰──────────────────────┴──────────────────────────╯
+#
+# Speaker, after the folder: 󰕾 when this tab says its replies out loud, 󰖁 when it was
+# told to be silent, nothing while the voice is not in use. It reads the files
+# `speak on` and `speak off` write (scripts/bin/speak).
 #
 # External dependencies: jq, python3 (both typically pre-installed on macOS).
 # Optional: lolcat, rainbows the model name when present.
@@ -102,6 +106,8 @@ readonly ICON_GIT_CHERRY=""
 readonly ICON_GIT_REVERTING=""
 readonly ICON_GIT_DETACHED="󰃻"
 readonly ICON_AI="󰧑"
+readonly ICON_SPEAKER="󰕾"
+readonly ICON_SPEAKER_OFF="󰖁"
 readonly ICON_CONFLICT="="
 readonly ICON_STAGED="+"
 readonly ICON_MODIFIED="!"
@@ -770,6 +776,26 @@ format_window() {
 }
 
 ################################################################################
+# The speaker after the folder name, with its leading space, or nothing
+#   A tab that chose for itself has a file named after it, holding on or off. The
+#   rest follow the one for the whole Mac. Only builtins: this runs on every repaint.
+################################################################################
+build_speaker_tag() {
+    local state="${SPEAK_STATE:-$HOME/.config/speak}" tab="${TERM_SESSION_ID:-}" choice=""
+    tab="${tab##*:}"
+    tab="${tab//[^a-zA-Z0-9_-]/}"
+    if [[ -n "$tab" && -r "$state/tabs/$tab" ]]; then
+        read -r choice < "$state/tabs/$tab" || true # no newline at the end, so read returns 1
+    elif [[ -e "$state/replies-on" ]]; then
+        choice=on
+    fi
+    case "$choice" in
+        on)  printf ' %s%s%s' "$COLOR_CYAN" "$ICON_SPEAKER" "$COLOR_RESET" ;;
+        off) printf ' %s%s%s' "$COLOR_DIM" "$ICON_SPEAKER_OFF" "$COLOR_RESET" ;;
+    esac
+}
+
+################################################################################
 # Build the effort tag: a circle that fills with the level, and its name.
 # Prints nothing when the model has no effort level. An unknown one gets a plain
 # circle and still shows by name.
@@ -856,6 +882,7 @@ format_statusline() {
     local display_icon="${lang_icon:-$ICON_FOLDER}"
     local left_1
     left_1=$(printf '%s%s %s%s' "$COLOR_BLUE" "$display_icon" "$folder_name" "$COLOR_RESET")
+    left_1+=$(build_speaker_tag)
 
     local left_2
     if [[ -n "$git_info" ]]; then

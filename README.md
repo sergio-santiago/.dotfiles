@@ -418,7 +418,7 @@ It wires the repo into `$HOME` like this:
 | `bat/themes` | `~/.config/bat/themes` |
 | `gh/config.yml` | `~/.config/gh/config.yml` |
 | `claude/{CLAUDE.md,settings.json,statusline.sh}` | `~/.claude/…` |
-| `claude/{rules,hooks}` | `~/.claude/…` |
+| `claude/{rules,hooks,skills/speak}` | `~/.claude/…` |
 | `scripts/bin/{brew-maintenance,slack-clip,speak,strait-update,transcribe,voice-setup}` | `~/.local/bin/…` |
 
 <details>
@@ -455,12 +455,13 @@ ln -sfh ~/.dotfiles/bat/themes ~/.config/bat/themes
 bat cache --build
 
 # Claude Code
-mkdir -p ~/.claude ~/.local/bin
+mkdir -p ~/.claude/skills ~/.local/bin
 ln -sfh ~/.dotfiles/claude/CLAUDE.md ~/.claude/CLAUDE.md
 ln -sfh ~/.dotfiles/claude/settings.json ~/.claude/settings.json
 ln -sfh ~/.dotfiles/claude/statusline.sh ~/.claude/statusline.sh
 ln -sfh ~/.dotfiles/claude/rules ~/.claude/rules
 ln -sfh ~/.dotfiles/claude/hooks ~/.claude/hooks
+ln -sfh ~/.dotfiles/claude/skills/speak ~/.claude/skills/speak
 ln -sfh ~/.dotfiles/scripts/bin/brew-maintenance ~/.local/bin/brew-maintenance
 ln -sfh ~/.dotfiles/scripts/bin/slack-clip ~/.local/bin/slack-clip
 ln -sfh ~/.dotfiles/scripts/bin/speak ~/.local/bin/speak

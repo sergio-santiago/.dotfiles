@@ -31,6 +31,7 @@ LINKS=(
   "claude/statusline.sh|$HOME/.claude/statusline.sh"
   "claude/hooks|$HOME/.claude/hooks"
   "claude/rules|$HOME/.claude/rules"
+  "claude/skills/speak|$HOME/.claude/skills/speak"
   "scripts/bin/brew-maintenance|$HOME/.local/bin/brew-maintenance"
   "scripts/bin/slack-clip|$HOME/.local/bin/slack-clip"
   "scripts/bin/speak|$HOME/.local/bin/speak"
